@@ -1,7 +1,7 @@
 // core/store/tables/limits.ts — the limits table: its CREATE text,
-// the row types and every helper that reads or writes it. scope 'ip'
-// is the per-IP limit ('_' components), 'account' the @<acct> shared
-// limit, 'user' the per-user limit — unused components stay ''.
+// the row types and every helper that reads or writes it. scope is
+// 'ip' (per-IP, '_' components), 'account' (@<acct> shared limit) or
+// 'user' (per-user limit); unused components stay ''.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { userKey } from '../../pure/format.ts';

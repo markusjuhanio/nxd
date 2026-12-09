@@ -1,10 +1,10 @@
 // core/store/tables/own-domains.ts — the own_domains table: its
 // CREATE text, the row types and every helper that reads or writes
 // it. level is 'profile' (acct+user+profile set), 'user' (acct+user
-// set, profile '') or 'account' (acct set, user/profile ''). kind
-// 'regex' is the (\.|^)name$ shape — name and below. The UNIQUE index
-// allows an allow+deny pair on the same name/kind but collapses
-// exact duplicates.
+// set, profile '') or 'account' (acct set, user/profile ''); kind
+// 'regex' is the (\.|^)name$ shape — name and below. The UNIQUE
+// index allows an allow+deny pair on the same name/kind but
+// collapses exact duplicates.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { NxdError } from '../../runtime/errors.ts';

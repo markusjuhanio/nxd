@@ -36,20 +36,19 @@ export const listDebugRows = (db: DatabaseSync): DebugRow[] => {
     .map(parseDebugRow);
 };
 
-// debug_expiries table helpers: setDebugMode's row access inside BEGIN
-// IMMEDIATE. epoch stays exact text, so the CAST is what makes the
-// expiry comparison numeric. One call drops the target user's rows
-// (duplicates collapse) and every expired row.
+// setDebugMode's row access inside BEGIN IMMEDIATE. epoch stays exact
+// text, so the CAST is what makes the expiry comparison numeric; one
+// call drops the target user's rows and every expired row.
 export const deleteDebugRows = (
   db: DatabaseSync,
   acct: string,
   user: string,
-  nowSec: number,
+  nowEpochSec: number,
 ): void => {
   db.prepare(
     'DELETE FROM debug_expiries WHERE (acct = ? AND user = ?) ' +
       'OR CAST(epoch AS INTEGER) <= ?',
-  ).run(acct, user, nowSec);
+  ).run(acct, user, nowEpochSec);
 };
 
 export const insertDebugRow = (

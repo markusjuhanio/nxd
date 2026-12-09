@@ -1,3 +1,44 @@
+## [2026-12-09 18:20] [nxd] [main] core style batch 8 — store policy tables
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 8 covers the debug_expiries, limits and own_domains store table files.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-8-store-policy-tables.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-8-store-policy-tables.md) — owner pre-approved implementation, commit and push; `check-plan.sh` prints `plan ok`.
+- Cleans comments and internal-only names in `tables/debug.ts`, `tables/limits.ts` and `tables/own-domains.ts`; exported names, schemas, SQL strings, row shapes, ordering and errors stay unchanged.
+- Marks Batch 8 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, schema, SQL, row-shape, ordering, error or output change.
+- Renamed internal-only `nowSec` → `nowEpochSec` in `deleteDebugRows`; tightened the `deleteDebugRows` comment, the `limits.ts` header and the `own-domains.ts` header.
+
+**Evidence**:
+- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: focused tests pass 137/137 — command output this session.
+- Verified: `npm run check` green — typecheck, eslint, prettier, 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 8
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with Finnish walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/store/tables/{debug,limits,own-domains}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-8-store-policy-tables.md
+**Git Context**: `4fc2513` refactor store identity tables (head)
+**Cycle**: Started 2026-12-09 18:20; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+
 ## [2026-12-09 18:12] [nxd] [main] core style batch 7 — store identity tables
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 7 covers the accounts, users+profiles and partners store table files.
