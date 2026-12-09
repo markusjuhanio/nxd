@@ -1,8 +1,7 @@
 // core/store/tables/users.ts — the users + profiles tables: their
-// CREATE text, the row types and every helper that reads or writes
-// them. The two tables stay in one file — the profiles FK references
-// users and deleteProfilelessUserRow couples them. Every lookup keys
-// on the (acct, user) pair — a bare user name can exist under several
+// CREATE text, row types and read/write helpers. They stay in one
+// file — the profiles FK references users. Every lookup keys on the
+// (acct, user) pair — a bare user name can exist under several
 // accounts.
 import type { DatabaseSync } from 'node:sqlite';
 
@@ -139,10 +138,10 @@ export const listProfileRows = (
     conditions.push('user = ?');
     parameters.push(user);
   }
-  const where =
+  const whereClause =
     conditions.length === 0 ? '' : ` WHERE ${conditions.join(' AND ')}`;
-  const stmt = db.prepare(`${PROFILE_SELECT}${where} ORDER BY seq`);
-  return stmt.all(...parameters).map(parseProfileRow);
+  const statement = db.prepare(`${PROFILE_SELECT}${whereClause} ORDER BY seq`);
+  return statement.all(...parameters).map(parseProfileRow);
 };
 
 export const insertProfileRow = (db: DatabaseSync, row: ProfileRow): void => {
@@ -184,9 +183,8 @@ export const updateProfileCredentialField = (
   expected: string,
   value: string,
 ): number => {
-  // the column name is placed into the UPDATE string, so it must be
-  // one of the two allowed names; the runtime check stays because
-  // JavaScript callers bypass the union type
+  // The field name goes into the SQL string, so the runtime check
+  // stays: JavaScript callers bypass the 'dl' | 'sni' union type.
   if (!['dl', 'sni'].includes(field)) {
     throw new NxdError('invalid', `unknown profile field: ${field}`);
   }

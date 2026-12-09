@@ -338,7 +338,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **B4 pure shared helpers** — done 2026-12-09 (clean pure helper comments) — `core/pure/validate.ts`, `core/pure/format.ts`, `core/pure/doh.ts`
 - **B5 store engine** — done 2026-12-09 (refactor store engine files) — `core/store/db.ts`, `core/store/schema.ts`, `core/store/guards.ts`, `core/store/rows.ts`
 - **B6 store publish path** — done 2026-12-09 (refactor store publish files) — `core/store/publish.ts`, `core/store/tables/lists.ts`, `core/store/tables/safesearch.ts`
-- **B7 store identity tables** — open — `core/store/tables/accounts.ts`, `core/store/tables/users.ts`, `core/store/tables/partners.ts`
+- **B7 store identity tables** — **in progress** — `core/store/tables/accounts.ts`, `core/store/tables/users.ts`, `core/store/tables/partners.ts`
 - **B8 store policy tables** — open — `core/store/tables/debug.ts`, `core/store/tables/limits.ts`, `core/store/tables/own-domains.ts`
 - **B9 cdb format** — open — `core/cdb/names.ts`, `core/cdb/records.ts`, `core/cdb/read.ts`
 - **B10 cdb build and decisions** — open — `core/cdb/write.ts`, `core/cdb/bundle.ts`, `core/cdb/decide.ts`

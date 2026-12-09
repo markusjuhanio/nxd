@@ -66,8 +66,8 @@ export const insertAccountRow = (db: DatabaseSync, row: AccountRow): void => {
   ).run(row.id, row.contact, row.maxUsers, row.maxProfiles, row.partnerId);
 };
 
-// Returns the affected row count so the caller can detect an account
-// deleted between its pre-check and BEGIN IMMEDIATE.
+// The UPDATE helpers below return the affected row count so the caller
+// can detect an account deleted between its pre-check and BEGIN IMMEDIATE.
 export const setAccountQuotaRow = (
   db: DatabaseSync,
   id: string,
@@ -80,8 +80,6 @@ export const setAccountQuotaRow = (
   return Number(result.changes);
 };
 
-// Returns the affected row count so the caller can detect an account
-// deleted between its pre-check and BEGIN IMMEDIATE.
 export const setAccountPartnerRow = (
   db: DatabaseSync,
   id: string,
