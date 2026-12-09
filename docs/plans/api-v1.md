@@ -75,7 +75,7 @@ Partner level — **data layer implemented** (2026-12): the store has a `partner
 
 ## Open questions for the owner
 
-1. Sign-in method: email + password (+ TOTP), email magic link (needs outgoing email), or passkeys?
+1. Sign-in method: DECIDED 2026-12-09 — email + password (TOTP later if wanted); magic link and passkeys not chosen.
 2. Outgoing email (magic links, password reset, later order confirmations): which provider?
 3. Where to build: on the owner's Mac (artifacts deployed) or on the server (Node on the server needed anyway for the API)?
 4. Node version source: DECIDED — NodeSource apt for Node 26 LTS on the server (`server/apt/` pin like dnsdist); fnm + repo `.node-version` on the Mac (ts-core Q3–Q6, decided 2026-11-13).
