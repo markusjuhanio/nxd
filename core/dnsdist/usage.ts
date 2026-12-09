@@ -44,9 +44,20 @@ export interface UsageData {
 
 // Return the usage report's data: per-account query/block sums with
 // per-key rows, the _all total and the refusal counters.
-export const getUsage = (context: ServerContext, days: number): UsageData => {
-  if (!Number.isInteger(days) || days < 1) {
+export const getUsage = (
+  context: ServerContext,
+  days: number,
+  accountId?: string,
+): UsageData => {
+  // parse days to integer
+  days = parseInt(String(days));
+
+  if (days < 1) {
     throw new NxdError('invalid', 'days must be a number, at least 1');
+  }
+
+  if (accountId !== undefined && accountId === '') {
+    throw new NxdError('invalid', 'accountId must be a non-empty string');
   }
 
   const nowMilliseconds = context.dependencies.nowMilliseconds ?? Date.now();
@@ -59,7 +70,7 @@ export const getUsage = (context: ServerContext, days: number): UsageData => {
   // The stats-off set over the store's profile rows in sequence order,
   // keyed by the current slash-separated account/user/profile form.
   const statsOffKeys = new Set<string>();
-  for (const profileRow of readProfiles(context)) {
+  for (const profileRow of readProfiles(context, accountId)) {
     if (profileRow.statsOff) {
       statsOffKeys.add(
         profileKey(profileRow.acct, profileRow.user, profileRow.profile),

@@ -2,6 +2,10 @@ import type { FastifyInstance } from 'fastify';
 
 import { type AccountParams, accountSchema } from '../schemas/accountSchema.ts';
 import {
+  type AccountUsageParams,
+  accountUsageSchema,
+} from '../schemas/accountUsageSchema.ts';
+import {
   type AccountUserProfileParams,
   accountUserProfileSchema,
 } from '../schemas/accountUserProfileSchema.ts';
@@ -68,6 +72,22 @@ export const getUserProfile = (fastify: FastifyInstance) => {
       ]);
 
       reply.status(200).send(userProfile);
+    },
+  );
+};
+
+export const getUsage = (fastify: FastifyInstance) => {
+  fastify.get<{ Params: AccountUsageParams }>(
+    '/accounts/:accountId/usage',
+    { schema: accountUsageSchema },
+    async (request, reply) => {
+      const { accountId, days } = request.params;
+
+      const daysAsString: string = `${days}`;
+
+      const usage = await ctl('getUsage', [daysAsString, accountId]);
+
+      reply.status(200).send(usage);
     },
   );
 };

@@ -6,6 +6,7 @@ import {
   getAccount,
 } from '../../core/accounts/accounts.ts';
 import { type CheckData, getCheck } from '../../core/checks/check.ts';
+import { getUsage, type UsageData } from '../../core/dnsdist/usage.ts';
 import {
   isValidAccountId,
   isValidName,
@@ -31,6 +32,7 @@ export type ApiCtlResult = {
   check: CheckData;
   getAccount: AccountDetails;
   getAccountUsers: UserDetails[];
+  getUsage: UsageData;
   getUser: UserDetails;
   getUserProfile: ProfileInstall;
   getUsers: ListedRow[];
@@ -60,6 +62,13 @@ export const allowedActions: {
     action: (ctx, args) => listAccountUsers(ctx, args[0]),
     isValidArgs: (args: string[]) =>
       args.length === 1 && isValidAccountId(args[0]),
+  },
+  getUsage: {
+    action: (ctx, args) => getUsage(ctx, parseInt(args[0]), args[1]),
+    isValidArgs: (args: string[]) =>
+      args.length === 2 &&
+      !isNaN(parseInt(args[0])) &&
+      isValidAccountId(args[1]),
   },
   getUser: {
     action: (ctx, args) => getUser(ctx, args[0], args[1]),
