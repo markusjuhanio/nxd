@@ -1,7 +1,3 @@
-// exec-pipe.ts — the pipeline runner: stage[i].stdout feeds stage[i+1].stdin,
-// bash pipefail semantics, stderr 'merge' routing. Shares exec.ts's launch
-// internals; the contract lives in "exec.ts API" — docs/ki/core/01-shared-core.md.
-
 import type { Readable, Writable } from 'node:stream';
 
 import type {
@@ -73,24 +69,24 @@ export const pipe = async (
   const lastIndex = stages.length - 1;
   const collectLastStdout = lastStdoutMode === 'capture';
 
-  interface Entry {
+  interface LaunchedStage {
     argv: string[];
     launchedChild: LaunchedChild;
   }
-  const all: Entry[] = [];
+  const launchedStages: LaunchedStage[] = [];
 
-  for (let i = 0; i < stages.length; i++) {
-    const isFirst = i === 0;
-    const isLast = i === lastIndex;
+  for (let index = 0; index < stages.length; index++) {
+    const isFirst = index === 0;
+    const isLast = index === lastIndex;
     const stdinKind: 'ignore' | 'inherit' | 'pipe' = isFirst
       ? options.input !== undefined
         ? 'pipe'
         : (options.first?.stdin ?? 'ignore')
-      : 'pipe'; // fed by the previous stage
-    all.push({
-      argv: stages[i],
+      : 'pipe';
+    launchedStages.push({
+      argv: stages[index],
       launchedChild: launchChild({
-        argv: stages[i],
+        argv: stages[index],
         collectStderr: stderrMode === 'capture',
         collectStdout: isLast && collectLastStdout,
         cwd: options.cwd,
@@ -107,13 +103,12 @@ export const pipe = async (
     });
   }
 
-  // wire stage[i] stdout → stage[i+1] stdin
-  for (let i = 0; i < lastIndex; i++) {
-    const source = all[i].launchedChild.child.stdout;
-    const destination = all[i + 1].launchedChild.child.stdin;
+  // Connect each stage's stdout to the next stage's stdin.
+  for (let index = 0; index < lastIndex; index++) {
+    const source = launchedStages[index].launchedChild.child.stdout;
+    const destination = launchedStages[index + 1].launchedChild.child.stdin;
     if (!source || !destination) {
-      // a spawn-failed stage: close the next stdin so the pipeline unwinds,
-      // and cut a started writer's reader so it dies of SIGPIPE, not blocks
+      // Close the next stdin and cut a started writer after a spawn failure.
       try {
         source?.destroy();
         destination?.end();
@@ -126,29 +121,28 @@ export const pipe = async (
     source.on('error', doNothing);
     destination.on('error', doNothing);
 
-    const stageStderr = all[i].launchedChild.child.stderr;
+    const stageStderr = launchedStages[index].launchedChild.child.stderr;
     if (stderrMode === 'merge' && stageStderr) {
-      // stderr 'merge': this stage's stderr joins the stream going downstream
-      pipeTwoTo(source, stageStderr, destination);
+      pipeTwoSourcesTo(source, stageStderr, destination);
     } else {
-      all[i].launchedChild.child.stderr?.on('error', doNothing);
+      launchedStages[index].launchedChild.child.stderr?.on('error', doNothing);
       source.pipe(destination);
     }
 
-    // if the destination dies or its stdin fails, cut the feed: the writer
-    // then dies of SIGPIPE instead of blocking on a dead pipe
+    // Cut the feed when the destination dies, so the writer exits instead
+    // of blocking on a dead pipe.
     const mergedStderr = stderrMode === 'merge' ? stageStderr : null;
     const destinationClosed = () => {
       source.destroy();
       mergedStderr?.destroy();
     };
-    const next = all[i + 1].launchedChild.child;
+    const next = launchedStages[index + 1].launchedChild.child;
     next.on('close', destinationClosed);
     next.on('error', destinationClosed);
     destination.on('error', destinationClosed);
 
-    // if the source dies before 'end', don't leave the destination hanging
-    all[i].launchedChild.child.on('error', () => {
+    // End the destination when the source dies before stream end.
+    launchedStages[index].launchedChild.child.on('error', () => {
       try {
         destination.end();
       } catch {
@@ -157,8 +151,8 @@ export const pipe = async (
     });
   }
 
-  // last stage 'merge': its stderr joins its own stdout destination
-  const last = all[lastIndex].launchedChild;
+  // The last stage's merged stderr joins its own stdout destination.
+  const last = launchedStages[lastIndex].launchedChild;
   if (stderrMode === 'merge' && last.child.stderr) {
     last.child.stderr.on('error', doNothing);
     last.child.stderr.on('data', (chunk: Buffer) => {
@@ -174,17 +168,19 @@ export const pipe = async (
   }
 
   const settled = await Promise.all(
-    all.map((entry) => entry.launchedChild.done),
+    launchedStages.map((stage) => stage.launchedChild.done),
   );
 
-  const stageResults: PipeStageResult[] = all.map((entry, i) => ({
-    code: settled[i].code,
-    signal: settled[i].signal,
-    stderr:
-      stderrMode === 'capture'
-        ? collectedBufferText(entry.launchedChild.stderrBuf)
-        : '',
-  }));
+  const stageResults: PipeStageResult[] = launchedStages.map(
+    (stage, index) => ({
+      code: settled[index].code,
+      signal: settled[index].signal,
+      stderr:
+        stderrMode === 'capture'
+          ? collectedBufferText(stage.launchedChild.stderrBuf)
+          : '',
+    }),
+  );
   const lastResult: RunResult = {
     code: settled[lastIndex].code,
     signal: settled[lastIndex].signal,
@@ -192,57 +188,57 @@ export const pipe = async (
     stdout: collectLastStdout ? collectedBufferText(last.stdoutBuf) : '',
   };
 
-  // Exit statuses: without pipefail only the LAST stage's status decides;
-  // with pipefail the rightmost failing stage's does. But operational
-  // failures (spawn error, timeout, output-limit kill) are not command
-  // results — with a dead middle stage, the last one would "succeed" on
-  // truncated input (e.g. tar|gpg writing an empty archive), so they
-  // reject wherever they happen. allowFail covers exit codes/signals only.
-  const stageOperational = (i: number): boolean => {
-    const entry = all[i].launchedChild;
-    return entry.spawnError !== null || entry.timedOut || entry.outputLimit;
+  // Operational failures reject on any stage. Exit-status failures follow
+  // pipefail: the last stage decides by default, or the rightmost failure.
+  const hasOperationalFailure = (index: number): boolean => {
+    const stage = launchedStages[index].launchedChild;
+    return stage.spawnError !== null || stage.timedOut || stage.outputLimit;
   };
-  const stageExitFailed = (i: number): boolean => {
-    return settled[i].signal !== null || settled[i].code !== 0;
+  const hasExitStatusFailure = (index: number): boolean => {
+    return settled[index].signal !== null || settled[index].code !== 0;
   };
 
-  const operationalFailureIndex = all.findIndex((_, i) => stageOperational(i));
+  const operationalFailureIndex = launchedStages.findIndex((_, index) =>
+    hasOperationalFailure(index),
+  );
   let failureIndex = operationalFailureIndex;
   if (failureIndex < 0) {
     if (options.pipefail) {
-      failureIndex = all.findLastIndex((_, i) => stageExitFailed(i));
-    } else if (stageExitFailed(lastIndex)) {
+      failureIndex = launchedStages.findLastIndex((_, index) =>
+        hasExitStatusFailure(index),
+      );
+    } else if (hasExitStatusFailure(lastIndex)) {
       failureIndex = lastIndex;
     }
   }
 
   if (
     failureIndex >= 0 &&
-    (stageOperational(failureIndex) || !options.allowFail)
+    (hasOperationalFailure(failureIndex) || !options.allowFail)
   ) {
-    const entry = all[failureIndex];
+    const stage = launchedStages[failureIndex];
     throw new ExecError({
-      argv: entry.argv,
+      argv: stage.argv,
       code: settled[failureIndex].code,
-      outputLimit: entry.launchedChild.outputLimit,
+      outputLimit: stage.launchedChild.outputLimit,
       signal: settled[failureIndex].signal,
-      spawnMessage: entry.launchedChild.spawnError?.message,
+      spawnMessage: stage.launchedChild.spawnError?.message,
       stage: failureIndex,
       stderr:
         failureIndex === lastIndex
           ? lastResult.stderr
           : stageResults[failureIndex].stderr,
       stdout: failureIndex === lastIndex ? lastResult.stdout : '',
-      timedOut: entry.launchedChild.timedOut,
+      timedOut: stage.launchedChild.timedOut,
     });
   }
 
   return { last: lastResult, stages: stageResults };
 };
 
-// Two readable streams into one writable; the destination ends only when BOTH
-// sources ended (used for stderr:'merge' feeding the next pipe stage).
-const pipeTwoTo = (
+// Pipes two readable streams into one writable stream. The destination ends
+// only after both sources end.
+const pipeTwoSourcesTo = (
   firstSource: Readable,
   secondSource: Readable,
   destination: Writable,

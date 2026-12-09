@@ -1,6 +1,3 @@
-// Small filesystem helpers: existence/readability tests, tolerant reads
-// (a missing file reads as empty, it does not crash), and atomic-write /
-// force-remove idioms.
 import { randomBytes } from 'node:crypto';
 import {
   accessSync,
@@ -20,7 +17,7 @@ import type { ServerContext } from './context.ts';
 
 import { errorText, NxdError } from './errors.ts';
 
-// exists and is a regular file (symlinks followed).
+// Returns true when the path exists and is a regular file. Symlinks are followed.
 export const isFile = (path: string): boolean => {
   try {
     return statSync(path).isFile();
@@ -29,7 +26,7 @@ export const isFile = (path: string): boolean => {
   }
 };
 
-// access(R_OK); as root this is true for any existing file.
+// Returns true when the file is readable. As root, any existing file is readable.
 export const isReadableFile = (path: string): boolean => {
   try {
     accessSync(path, constants.R_OK);
@@ -39,7 +36,7 @@ export const isReadableFile = (path: string): boolean => {
   }
 };
 
-// read a file as utf8; missing/unreadable → null.
+// Reads a file as UTF-8; missing or unreadable files return null.
 export const readIfExists = (path: string): string | null => {
   try {
     return readFileSync(path, 'utf8');
@@ -48,8 +45,8 @@ export const readIfExists = (path: string): string | null => {
   }
 };
 
-// atomic write: a hidden temp file in the same directory, mode applied,
-// then rename — readers never see a partial file.
+// Writes through a hidden temporary file in the same directory, then renames
+// it so readers never see a partial file.
 export const atomicWrite = (path: string, data: string, mode: number): void => {
   const temporaryPath = join(
     dirname(path),
@@ -70,9 +67,8 @@ export const atomicWrite = (path: string, data: string, mode: number): void => {
   }
 };
 
-// force-remove: a missing path is silent; a directory fails; anything
-// else — including a symlink to a dir — is unlinked. Returns the failure
-// reason for the caller's error line, null on success.
+// Removes a file like `rm -f` and returns the failure reason, or null on
+// success. A missing path is silent, and a symlink is removed as a link.
 export const forceRemoveFile = (path: string): string | null => {
   let fileStatus;
   try {
@@ -109,7 +105,7 @@ const removeFailureReason = (error: unknown): string => {
   }
 };
 
-// file modification time as integer seconds; a missing or unreadable file is 0.
+// Returns the modification time in integer seconds, or 0 when unavailable.
 export const modificationTimeSeconds = (path: string): number => {
   try {
     return Math.floor(statSync(path).mtimeMs / 1000);
@@ -118,37 +114,33 @@ export const modificationTimeSeconds = (path: string): number => {
   }
 };
 
-// a cross-process mutex as a pid file (the bundle publish and
-// deploy run one at a time): the 'wx' create is the atomic
-// test-and-set, and the holder's pid tells a waiter whether the lock
-// is live or a leftover to reclaim.
+// A pid file acts as a cross-process lock: the exclusive `wx` create is the
+// atomic test-and-set, and the pid shows whether the holder is still live.
 export interface FileLockOptions {
-  // the NxdError('failed') message a timed-out waiter throws
+  // The NxdError('failed') message a timed-out waiter throws.
   busy: string;
-  // how long a live holder is waited on before the waiter gives up
+  // How long a live holder is waited on before the waiter gives up.
   waitMs: number;
 }
 
 const LOCK_POLL_MILLISECONDS = 100;
-// a file that never got a pid (its writer died between create and
-// write) is reclaimed once it is this old
+// A file that never got a pid is reclaimed once it is this old.
 const LOCK_STALE_MILLISECONDS = 5000;
 
-// dead = safe to take over: the file is gone, its pid is a dead
-// process, or it is a pid-less file old enough that its writer must
-// have died mid-create. text is the content the caller just read.
-const lockHolderDead = (path: string, text: string | null): boolean => {
-  if (text === null) {
+// Returns true when the file is gone, its pid is dead, or a pid-less file
+// is old enough to reclaim. `content` is the content the caller just read.
+const lockHolderDead = (path: string, content: string | null): boolean => {
+  if (content === null) {
     return true;
   }
-  const pidMatch = /^(\d+)\s*$/.exec(text);
-  const pid = pidMatch === null ? 0 : Number(pidMatch[1]);
+  const processIdMatch = /^(\d+)\s*$/.exec(content);
+  const pid = processIdMatch === null ? 0 : Number(processIdMatch[1]);
 
   if (pid > 0) {
     try {
       process.kill(pid, 0);
     } catch (error) {
-      // ESRCH = no such process; EPERM and friends mean it is alive
+      // ESRCH means no such process; EPERM and other errors mean it is live.
       return (error as NodeJS.ErrnoException).code === 'ESRCH';
     }
     return false;
@@ -161,17 +153,17 @@ const lockHolderDead = (path: string, text: string | null): boolean => {
   }
 };
 
-// unlink only while the file still carries our own pid — after a
-// takeover the file is another holder's and stays.
+// Unlinks only while the file still carries our own pid. After a takeover,
+// the file belongs to another holder and stays.
 const releaseFileLock = (path: string): void => {
-  const text = readIfExists(path);
-  if (text !== null && Number(text) === process.pid) {
+  const content = readIfExists(path);
+  if (content !== null && Number(content) === process.pid) {
     forceRemoveFile(path);
   }
 };
 
-// take the lock, waiting a live holder out up to options.waitMs and
-// reclaiming a dead one's file at once; returns the release function.
+// Takes the lock, waits for a live holder up to options.waitMs, reclaims a
+// dead holder's file, and returns the release function.
 export const acquireFileLock = async (
   context: ServerContext,
   path: string,
@@ -191,14 +183,13 @@ export const acquireFileLock = async (
       }
     }
 
-    // a lost remove race just lands back on EEXIST next round; unlink only
-    // while the file still holds the dead/stale content just seen — a
-    // concurrent reclaimer's fresh lock would be removed otherwise
-    const seen = readIfExists(path);
+    // Re-check the content before unlinking, so a concurrent reclaimer's
+    // fresh lock is not removed. A lost remove race retries through EEXIST.
+    const seenContent = readIfExists(path);
     if (
-      lockHolderDead(path, seen) &&
-      seen !== null &&
-      readIfExists(path) === seen &&
+      lockHolderDead(path, seenContent) &&
+      seenContent !== null &&
+      readIfExists(path) === seenContent &&
       forceRemoveFile(path) === null
     ) {
       continue;
@@ -211,7 +202,7 @@ export const acquireFileLock = async (
   }
 };
 
-// run the action under the lock, releasing it on return and on throw alike.
+// Runs the action under the lock and releases it on return and on throw.
 export const withFileLock = async <T>(
   context: ServerContext,
   path: string,

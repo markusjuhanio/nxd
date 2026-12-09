@@ -1,7 +1,3 @@
-// exec-stream.ts — the streaming runner: line-split stdout via callback,
-// optional stderr callback, kill-on-exit registry. Shares exec.ts's launch
-// internals; the contract lives in "exec.ts API" — docs/ki/core/01-shared-core.md.
-
 import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
 
@@ -56,14 +52,14 @@ const installStreamHooks = (): void => {
 
   process.on('exit', killAllStreams);
 
-  const onSignal = (signalName: NodeJS.Signals) => {
-    process.removeListener(signalName, onSignal);
+  const handleSignal = (signalName: NodeJS.Signals) => {
+    process.removeListener(signalName, handleSignal);
     killAllStreams();
     process.kill(process.pid, signalName); // re-raise with no listener → default action
   };
 
-  process.on('SIGINT', onSignal);
-  process.on('SIGTERM', onSignal);
+  process.on('SIGINT', handleSignal);
+  process.on('SIGTERM', handleSignal);
 };
 
 export const stream = (
@@ -92,7 +88,7 @@ export const stream = (
     installStreamHooks();
   }
 
-  const unregister = () => {
+  const unregisterKill = () => {
     streamKillers.delete(kill);
   };
 
@@ -101,16 +97,19 @@ export const stream = (
     signal: NodeJS.Signals | null;
   }>((resolve, reject) => {
     let settled = false;
-    const finish = (code: number | null, signal: NodeJS.Signals | null) => {
+    const resolveClose = (
+      code: number | null,
+      signal: NodeJS.Signals | null,
+    ) => {
       if (settled) {
         return;
       }
       settled = true;
-      unregister();
+      unregisterKill();
       resolve({ code, signal });
     };
 
-    child.on('close', finish);
+    child.on('close', resolveClose);
 
     // a child 'error' (spawn or kill failure) reports like run()'s
     // spawnMessage instead of an empty {null, null}
@@ -119,7 +118,7 @@ export const stream = (
         return;
       }
       settled = true;
-      unregister();
+      unregisterKill();
       reject(
         new ExecError({
           argv,

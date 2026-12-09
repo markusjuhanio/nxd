@@ -1,12 +1,3 @@
-// The only way root code starts external programs.
-// Contract: "exec.ts API" — docs/ki/core/01-shared-core.md.
-// argv arrays only, shell never involved; secrets reach a child via `input`
-// (stdin, then EOF) or a fetch body — never argv or env. Config values are
-// never written into process.env: each call merges options.env into a copy
-// that only exists for that one child.
-// run() and the shared child-launch internals live here; pipe() lives in
-// exec-pipe.ts and stream() in exec-stream.ts.
-
 import type { SpawnOptions } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 
@@ -57,7 +48,7 @@ export class ExecError extends Error {
   readonly timedOut: boolean;
 }
 
-const childFailureMessage = (i: {
+const childFailureMessage = (init: {
   argv: string[];
   code: number | null;
   outputLimit?: boolean;
@@ -65,36 +56,36 @@ const childFailureMessage = (i: {
   spawnMessage?: string;
   timedOut?: boolean;
 }): string => {
-  const command = i.argv.join(' ');
+  const command = init.argv.join(' ');
 
-  if (i.spawnMessage !== undefined) {
-    return `${command}: ${i.spawnMessage}`;
+  if (init.spawnMessage !== undefined) {
+    return `${command}: ${init.spawnMessage}`;
   }
-  if (i.timedOut) {
+  if (init.timedOut) {
     return `${command} timed out`;
   }
-  if (i.outputLimit) {
+  if (init.outputLimit) {
     return `${command} output exceeded the buffer limit`;
   }
-  if (i.signal !== null) {
-    return `${command} killed by ${i.signal}`;
+  if (init.signal !== null) {
+    return `${command} killed by ${init.signal}`;
   }
-  return `${command} exited with code ${i.code}`;
+  return `${command} exited with code ${init.code}`;
 };
 
-// The exit status for a failed child: the child's code, else 128 plus the signal number for
-// a signal death, else 1. The parameter is the minimal spawn-result shape —
-// ExecError and RunResult both satisfy it.
+// Returns the shell exit status for a child result: the child's code,
+// 128 plus the signal number for a signal death, or 1 when neither exists.
 export const exitCodeForChildResult = (childResult: {
   code: number | null;
   signal: NodeJS.Signals | null;
 }): number => {
-  return (
-    childResult.code ??
-    (childResult.signal === null
-      ? 1
-      : 128 + constants.signals[childResult.signal])
-  );
+  if (childResult.code !== null) {
+    return childResult.code;
+  }
+  if (childResult.signal === null) {
+    return 1;
+  }
+  return 128 + constants.signals[childResult.signal];
 };
 
 // Minimal spawn-shaped surface so tests can inject fakes; the default wraps
@@ -135,14 +126,9 @@ const SHELLS = new Set([
   'tcsh',
 ]);
 
-// Any shell as argv[0] is refused, whatever the args: a script operand, -c,
-// stdin-fed commands (a bare shell name, `-s`, `-`) and option tricks all
-// run strings the same way. basename is lowercased so a case-insensitive
-// filesystem cannot hide an uppercase shell name from the check.
-// allowShell:true is the explicit way to skip this; no current caller needs it.
-// Launcher-wrapped forms (`env sh`, `sudo sh`) are not unwrapped —
-// convention + review covers them.
-const isShellArgv0 = (argv: readonly string[]): boolean => {
+// Checks only argv[0]; launcher-wrapped forms such as `env sh` stay outside
+// this guard by design.
+const isShellProgram = (argv: readonly string[]): boolean => {
   return argv.length > 0 && SHELLS.has(basename(argv[0]).toLowerCase());
 };
 
@@ -150,10 +136,13 @@ export const assertProgramArguments = (
   argv: readonly string[],
   allowShell: boolean,
 ): void => {
-  if (argv.length === 0 || argv.some((a) => typeof a !== 'string')) {
+  if (
+    argv.length === 0 ||
+    argv.some((argument) => typeof argument !== 'string')
+  ) {
     throw new Error('argv must be a non-empty string array');
   }
-  if (!allowShell && isShellArgv0(argv)) {
+  if (!allowShell && isShellProgram(argv)) {
     throw new Error(
       `shell argv[0] is not allowed without allowShell: ${argv.join(' ')}`,
     );
@@ -236,7 +225,7 @@ export const launchChild = (config: LaunchConfig): LaunchedChild => {
   });
   launchedChild.child = child;
 
-  const signal = (signalName: NodeJS.Signals) => {
+  const sendSignal = (signalName: NodeJS.Signals) => {
     try {
       child.kill(signalName);
     } catch {
@@ -246,9 +235,9 @@ export const launchChild = (config: LaunchConfig): LaunchedChild => {
 
   let killTimer: NodeJS.Timeout | undefined;
   launchedChild.kill = () => {
-    signal('SIGTERM');
+    sendSignal('SIGTERM');
     killTimer = setTimeout(() => {
-      signal('SIGKILL');
+      sendSignal('SIGKILL');
     }, config.killAfterMs);
     killTimer.unref();
   };
@@ -256,8 +245,8 @@ export const launchChild = (config: LaunchConfig): LaunchedChild => {
   if (config.stdin === 'pipe') {
     child.stdin?.on('error', doNothing); // EPIPE when the child exits before reading
     if (config.input !== undefined) {
-      // exec.ts owns this stdin: write the data, then EOF. A 'pipe' stdin with
-      // no input is left open — pipe() stream wiring feeds it.
+      // exec.ts owns input stdin: write the data, then EOF. With no input,
+      // pipe() owns the stream and feeds it.
       child.stdin?.write(config.input);
       child.stdin?.end();
     }
@@ -328,7 +317,7 @@ export const launchChild = (config: LaunchConfig): LaunchedChild => {
 
 export interface RunOptions {
   allowFail?: boolean; // non-zero/signal → resolve instead of throwing
-  allowShell?: boolean; // permit a shell argv[0]; default false = reject (see isShellArgv0)
+  allowShell?: boolean; // permit a shell argv[0]; default false = reject (see isShellProgram)
   cwd?: string;
   env?: Record<string, string>; // merged over process.env for this one call only
   input?: string | Uint8Array; // child stdin data, then EOF — THE secrets channel
@@ -385,8 +374,7 @@ export const run = async (
   });
 
   if (stderrMode === 'merge' && launchedChild.child.stderr) {
-    // stderr 'merge': route the child's stderr into its stdout destination,
-    // in arrival order (best-effort interleave)
+    // Route stderr into the stdout destination in arrival order.
     launchedChild.child.stderr.on('error', doNothing);
     launchedChild.child.stderr.on('data', (chunk: Buffer) => {
       if (collectStdout) {
@@ -397,7 +385,6 @@ export const run = async (
       } else if (stdoutMode === 'inherit') {
         process.stdout.write(chunk);
       }
-      // 'ignore' → drop
     });
   }
 
@@ -413,8 +400,7 @@ export const run = async (
     stdout: collectStdout ? collectedBufferText(launchedChild.stdoutBuf) : '',
   };
 
-  // allowFail covers non-zero exit and signals only. Spawn errors, timeouts
-  // and output-limit kills always reject.
+  // Spawn errors, timeouts and output-limit kills reject even with allowFail.
   const operationalFailure =
     launchedChild.spawnError !== null ||
     launchedChild.timedOut ||

@@ -1,3 +1,49 @@
+## [2026-12-09 16:22] [nxd] [main] core style batch 3 — process and file primitives
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 3 covers the process runners and small file helpers.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-3-process-file-primitives.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-3-process-file-primitives.md) — owner pre-approved after plan review; `check-plan.sh` prints `plan ok`.
+- Cleans comments and internal-only names in `exec.ts`, `exec-pipe.ts`, `exec-stream.ts` and `fsx.ts`; exported behavior, paths, types, errors and file formats stay unchanged.
+- Marks Batch 3 as in progress in `docs/plans/roadmap.md` and updates two stale references.
+
+**Walkthrough Summary**:
+- Three read-only surveys mapped consumers, tests and docs; the parent read the target files, focused tests, KI sections and representative consumers.
+- Plan review round 1 found 2 low findings; both were fixed in the plan, and round 2 was clean.
+- Implemented the cleanup with no exported-name, path, output, wire, store or deploy-format change.
+- `while (true)` failed lint, so the lock loop kept the original `for (;;)` form; no behavior changed.
+- Change review round 1 found one stale renamed-helper comment; it was fixed, and round 2 was clean.
+
+**Evidence**:
+- Verified: owner pre-approved implementation, commit, push and the next batches — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: plan review round 2 no findings — `.agents/reports/plan-review-core-style-batch-3-process-file-primitives-round2.md` this session.
+- Verified: focused exec/fsx/backup/events tests pass 53/53 — command output this session.
+- Verified: `npm run check` green — typecheck, eslint, prettier, 803/803 tests — command output this session.
+- Verified: change review round 2 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
+
+**Current Status / TODOs**:
+- [x] survey + plan approval
+- [x] implement Batch 3
+- [x] `npm run check` green
+- [x] change review
+- [ ] handoff with Finnish walkthrough
+- [ ] commit + push, then start Batch 4
+
+**Blockers**: None
+
+**Files Modified**: core/runtime/{exec,exec-pipe,exec-stream,fsx}.ts, docs/plans/{api-v1,roadmap}.md, docs/work-log.md, .agents/plans/core-style-batch-3-process-file-primitives.md, .agents/reports/verification-findings.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-3-process-file-primitives.md
+**Git Context**: `475ca3e` cleanup owner docs 06-technologies (head)
+**Cycle**: Started 2026-12-09 16:22; Finished -; Plan rounds 2; Change rounds 2; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: Not needed
+**Status**: In progress
+
 ## [2026-12-09 15:52] [nxd] [main] core style batch 2 — command runtime
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 2 covers the command runtime files.

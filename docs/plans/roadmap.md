@@ -162,7 +162,7 @@ Owner decisions 2026-11-23:
 - **Caddy access log** — decided: mask — extend the `format filter` so the `p-<hex>` profile-download path is not stored.
 - **LAN IPv6** — decided: no public IPv6 on the LAN — keep `before6.rules` as is, add a comment stating the intent.
 - **admin-audit USB mirror** — keep (agent recommendation: the USB stays owner-held, the same logs sit inside the encrypted archive, and the plain copy exists so they can be read without the key) — owner to confirm.
-- **Accepted, not fixed**: the `[DOT-REAL]` loopback LOG is intentionally unthrottled (`live` reads it; volume bounded by journald); the UDP `ESTABLISHED,INVALID` accept before the owner REJECTs is a documented residual hole (narrowing could break conntrack-lost replies); `isShellArgv0` is basename-only on purpose (documented; no live `allowShell` callers).
+- **Accepted, not fixed**: the `[DOT-REAL]` loopback LOG is intentionally unthrottled (`live` reads it; volume bounded by journald); the UDP `ESTABLISHED,INVALID` accept before the owner REJECTs is a documented residual hole (narrowing could break conntrack-lost replies); `isShellProgram` is basename-only on purpose (documented; no live `allowShell` callers).
 - **Second-pass owner decisions 2026-11-23**: the two new Mediums jump the queue — the DoH shared rate-limit bucket is fixed first, the `pipe()` early-exit hang second; the `server/links` validation is its own task right after them (not folded into the approved S1 plan).
 - **Pending owner decisions** (needed when their task is planned): ~~`dig` DoT SNI in child argv — record a named exception in conventions.md → Rules, or probe with `node:tls` in-process (S3)~~ — resolved 2026-11-24 (owner): in-process `node:tls` probe in S3, no named exception; ~~Caddyfile `email` — move to an env value like `/etc/caddy/ovh.env`, or record an accepted exception (S4)~~ — resolved 2026-11-24 (owner): env value `/etc/caddy/ovh.env`; ~~SafeSearch Google matcher — limit the suffix or list the wanted domains (S4)~~ — resolved 2026-11-24 (owner): one label.
 
@@ -334,7 +334,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 
 - **B1 runtime base** — **in progress** — `core/runtime/node.ts`, `core/runtime/errors.ts`, `core/runtime/bin.ts`, `core/runtime/signals.ts`
 - **B2 command runtime** — **in progress** — `core/runtime/cli.ts`, `core/runtime/context.ts`, `core/runtime/config.ts`
-- **B3 process and file primitives** — open — `core/runtime/exec.ts`, `core/runtime/exec-pipe.ts`, `core/runtime/exec-stream.ts`, `core/runtime/fsx.ts`
+- **B3 process and file primitives** — **in progress** — `core/runtime/exec.ts`, `core/runtime/exec-pipe.ts`, `core/runtime/exec-stream.ts`, `core/runtime/fsx.ts`
 - **B4 pure shared helpers** — open — `core/pure/validate.ts`, `core/pure/format.ts`, `core/pure/doh.ts`
 - **B5 store engine** — open — `core/store/db.ts`, `core/store/schema.ts`, `core/store/guards.ts`, `core/store/rows.ts`
 - **B6 store publish path** — open — `core/store/publish.ts`, `core/store/tables/lists.ts`, `core/store/tables/safesearch.ts`
