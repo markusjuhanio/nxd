@@ -242,7 +242,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (`A`) tai `::` (`AAAA`)
 | ----- | ----- | 
 | `check` | yleiskuva: palvelut, testikyselyt, varmenteet, varmuuskopiot, Caddy-päivitykset (`Updates`), kone | 
 | `details` | tarkempi näkymä: päivän käyttö ja tietoturvatiedot | 
-| `usage [päiviä]` | kyselyt ja estoprosentit tileittäin ja profiileittain (enintään `3 660` päivää) | 
+| `usage [päiviä] [tili]` | kyselyt ja estoprosentit tileittäin ja profiileittain (enintään `3 660` päivää); valinnainen tili rajaa näkymän yhteen tiliin | 
 | `why <tili> <käyttäjä> <profiili> <domain>` | kertoo, miksi nimi estetään tai sallitaan | 
 | `inspect <tili> <käyttäjä> [profiili]` | näyttää käyttäjän CDB-tietueet (kategoriat, omat säännöt, `whitelist`-lohko, rajat) | 
 | `debug-user <tili> <käyttäjä> [min|off]` | kirjaa käyttäjän kyselyt muistiin (oletusarvo `15 min`, enintään `60`) | 

@@ -117,3 +117,59 @@ void test('getUsage rejects non-integer/under-1 days', () => {
     );
   }
 });
+
+void test('getUsage scopes to one account', () => {
+  const { ctx } = fixtureCtx({
+    ratelimitStats: 'ip=10\na1x/liisa/default=5\nb2y/anna/default=7\n',
+    stats: STATS,
+  });
+  const d = getUsage(ctx, 1, 'a1x');
+  assert.equal(d.accounts.length, 1);
+  assert.equal(d.accounts[0]?.account, 'a1x');
+  assert.equal(d.accounts[0]?.queries, 2499);
+  // the scoped total is the account's sums, not _all (2000/300)
+  assert.deepEqual(d.total, { blocked: 249, queries: 2499 });
+  // limits keep only this account's entries; ip zeroed, user summed
+  assert.equal(d.limits.ip, 0);
+  assert.equal(d.limits.user, 5);
+  assert.deepEqual(d.limits.entries, [
+    { key: 'a1x/liisa/default', value: '5' },
+  ]);
+});
+
+void test('getUsage scoped total includes stats of deleted profiles', () => {
+  const { ctx } = fixtureCtx({
+    stats: {
+      '2026-11-14':
+        'a1x/liisa/default 100 10\n' +
+        'a1x/gone/default 900 90\n' +
+        '_all 1250 125\n',
+    },
+  });
+  const d = getUsage(ctx, 1, 'a1x');
+  // 'a1x/gone' has no store row — absent from accounts but inside total
+  assert.equal(d.accounts[0]?.queries, 100);
+  assert.deepEqual(d.total, { blocked: 100, queries: 1000 });
+});
+
+void test('getUsage with an unknown account returns empty data', () => {
+  const { ctx } = fixtureCtx({ stats: STATS });
+  const d = getUsage(ctx, 1, 'zz');
+  assert.deepEqual(d.accounts, []);
+  assert.deepEqual(d.total, { blocked: 0, queries: 0 });
+  assert.equal(d.limits.ip + d.limits.user, 0);
+  assert.deepEqual(d.limits.entries, []);
+});
+
+void test('getUsage rejects an empty accountId', () => {
+  const { ctx } = fixtureCtx();
+  assert.throws(
+    () => getUsage(ctx, 1, ''),
+    (err) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'invalid');
+      assert.equal(err.message, 'accountId must be a non-empty string');
+      return true;
+    },
+  );
+});

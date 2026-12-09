@@ -8,6 +8,7 @@ import {
 import { type CheckData, getCheck } from '../../core/checks/check.ts';
 import { getUsage, type UsageData } from '../../core/dnsdist/usage.ts';
 import {
+  DIGITS_PATTERN,
   isValidAccountId,
   isValidName,
   isValidUserName,
@@ -64,11 +65,14 @@ export const allowedActions: {
       args.length === 1 && isValidAccountId(args[0]),
   },
   getUsage: {
-    action: (ctx, args) => getUsage(ctx, parseInt(args[0]), args[1]),
-    isValidArgs: (args: string[]) =>
-      args.length === 2 &&
-      !isNaN(parseInt(args[0])) &&
-      isValidAccountId(args[1]),
+    action: (ctx, args) => getUsage(ctx, Number(args[0]), args[1]),
+    isValidArgs: (args: string[]) => {
+      if (args.length !== 2 || !DIGITS_PATTERN.test(args[0])) {
+        return false;
+      }
+      const days = Number(args[0]);
+      return days >= 1 && days <= 90 && isValidAccountId(args[1]);
+    },
   },
   getUser: {
     action: (ctx, args) => getUser(ctx, args[0], args[1]),

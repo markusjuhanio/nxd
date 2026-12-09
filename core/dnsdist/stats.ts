@@ -18,7 +18,6 @@ import {
 import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface StatsDayFile {
-  accountId?: string;
   date: string;
   daysAgo: number; // Days before today; 0 is today.
   path: string;

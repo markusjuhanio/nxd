@@ -133,10 +133,20 @@ export const getUsage = (
   let scopedLimits = { ...readRateLimit(context) };
 
   if (accountId) {
-    const perAccount = accountsByName.get(accountId);
-
-    scopedTotal.blocked = perAccount ? perAccount.blocked : 0;
-    scopedTotal.queries = perAccount ? perAccount.queries : 0;
+    // The scoped total sums every stats key under the account's prefix —
+    // current `acct/` and legacy `acct_` forms — so deleted profiles still
+    // count. Stats-off queries live only in _all and cannot be split per
+    // account, so they stay out of the scoped total.
+    let queries = 0;
+    let blocked = 0;
+    for (const [key, totals] of totalsByKey) {
+      if (key.startsWith(`${accountId}/`) || key.startsWith(`${accountId}_`)) {
+        queries += totals.queries;
+        blocked += totals.blocked;
+      }
+    }
+    scopedTotal.queries = queries;
+    scopedTotal.blocked = blocked;
 
     const entriesPerAccount = scopedLimits.entries.filter((v) =>
       v.key.startsWith(`${accountId}/`),

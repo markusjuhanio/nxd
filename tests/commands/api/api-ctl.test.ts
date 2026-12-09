@@ -353,6 +353,49 @@ void test('api-ctl getUserProfile rejects bad arguments', async () => {
   assert.equal(stderrText(badProfile.err), 'bad arguments\n');
 });
 
+void test('api-ctl getUsage prints the scoped usage JSON', async () => {
+  const { ctx } = fixtureCtx({
+    stats: {
+      '2026-11-14':
+        'a1x/liisa/default 10 1\n' + 'b2y/anna/default 20 2\n' + '_all 30 3\n',
+    },
+  });
+  const { err, io, out } = makeIo();
+
+  assert.equal(await runMain(main, ctx, ['getUsage', '1', 'a1x'], io), 0);
+
+  const data = JSON.parse(stdoutText(out)) as {
+    accounts?: { account: string }[];
+    total?: { blocked: number; queries: number };
+  };
+  const accounts = data.accounts ?? [];
+  assert.equal(accounts.length, 1);
+  assert.equal(accounts[0].account, 'a1x');
+  assert.deepEqual(data.total, { blocked: 1, queries: 10 });
+  assert.equal(stderrText(err), '');
+});
+
+void test('api-ctl getUsage rejects bad days and account', async () => {
+  const { ctx } = fixtureCtx();
+
+  for (const args of [
+    ['getUsage', '1.5', 'a1x'],
+    ['getUsage', '1abc', 'a1x'],
+    ['getUsage', '0x10', 'a1x'],
+    ['getUsage', 'abc', 'a1x'],
+    ['getUsage', '0', 'a1x'],
+    ['getUsage', '91', 'a1x'],
+    ['getUsage', '-1', 'a1x'],
+    ['getUsage', '7', 'A1x'],
+    ['getUsage', '7'],
+    ['getUsage', '7', 'a1x', 'extra'],
+  ]) {
+    const { err, io } = makeIo();
+    assert.equal(await runMain(main, ctx, args, io), 1, args.join(' '));
+    assert.equal(stderrText(err), 'bad arguments\n', args.join(' '));
+  }
+});
+
 void test('api-ctl getUserProfile propagates not-found as error JSON', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();

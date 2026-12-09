@@ -110,7 +110,13 @@ export const main = (
     }
   }
 
-  out += `\nTOTAL\n${row(d.total.queries, 'all (incl. stats off, deleted)', pct(d.total.blocked, d.total.queries))}`;
+  // scoped totals exclude stats-off queries, so the "all" label only
+  // applies to the unscoped report
+  const totalName =
+    accountId === undefined
+      ? 'all (incl. stats off, deleted)'
+      : `total for ${accountId}`;
+  out += `\nTOTAL\n${row(d.total.queries, totalName, pct(d.total.blocked, d.total.queries))}`;
 
   // the limits section: "LIMITS · none", or the refused count plus one
   // row per entry

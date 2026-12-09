@@ -83,9 +83,7 @@ export const getUsage = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { accountId, days } = request.params;
 
-      const daysAsString: string = `${days}`;
-
-      const usage = await ctl('getUsage', [daysAsString, accountId]);
+      const usage = await ctl('getUsage', [days, accountId]);
 
       reply.status(200).send(usage);
     },

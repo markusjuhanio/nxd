@@ -4,14 +4,15 @@ import { ACCOUNT_ID_PATTERN } from '../../core/pure/validate.ts';
 
 export type AccountUsageParams = {
   accountId: string;
-  days: number;
+  days: string;
 };
 
 export const accountUsageSchema: FastifySchema = {
   params: {
     properties: {
       accountId: { pattern: ACCOUNT_ID_PATTERN.source, type: 'string' },
-      days: { maximum: 90, minimum: 1, type: 'number' },
+      // digits only — api-ctl enforces the 1-90 range
+      days: { pattern: '^[0-9]+$', type: 'string' },
     },
     required: ['accountId', 'days'],
     type: 'object',

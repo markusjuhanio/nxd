@@ -53,7 +53,7 @@ CHECKS
   details · usage (today) and security details
   inspect <account> <user> [profile] · the user's users.cdb record dnsdist enforces, whitelist split out
   reset-logs · reset check counters
-  usage [days] · queries per account and profile (default today)
+  usage [days] [account] · queries per account and profile (default today, all accounts)
   why <account> <user> <profile> <domain> · block/allow reason and source list URLs
 
 DEBUG

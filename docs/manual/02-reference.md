@@ -679,7 +679,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `rotate-sni`, `rotate-download-path <tili> <käyttäjä> <profiili>` | uusi salainen arvo; `rotate-sni` luo iOS-profiilin uudelleen, koska SNI on DoH-osoitteessa — asenna se laitteelle uudelleen | 
 | `update-profile <tili> <käyttäjä> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus | 
 | `rate-limit` | näyttää rajat (`rate-limit <kohde>` yhden); `rate-limit <tili> <käyttäjä>\|@<tili>\|ip <qps>` asettaa; `0` poistaa käyttäjä- ja tilirajan, `ip 0` tallentuu `1 000 000 qps` -rajana (käytännössä ei rajaa) | 
-| `check`, `details`, `usage [päiviä]`, `live [sekuntia]` | valvonta (`live`: oletusarvo `30 s`, vähintään `5 s`) | 
+| `check`, `details`, `usage [päiviä] [tili]`, `live [sekuntia]` | valvonta (`live`: oletusarvo `30 s`, vähintään `5 s`) | 
 | `why <tili> <käyttäjä> <profiili> <domain>` | miksi nimi estetään tai sallitaan profiililla (päätös CDB-paketeista, vastaus ajonaikaisesta kyselystä, lähdelistojen URL-osoitteet ladatuista listatiedostoista) | 
 | `inspect <tili> <käyttäjä> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, `qps`-rajat, virheenkorjausaika ja tilastolippu — kaikki profiilit tai vain annettu; lopussa `whitelist · N` -lohko, jossa `nxd-whitelist`-sallitut nimet | 
 | `debug-user <tili> <käyttäjä> [min\|off]`, `debug-log <tili> <käyttäjä>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletusarvo `15`, enintään `60 min`); näkymä reaaliajassa | 

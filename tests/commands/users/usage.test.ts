@@ -68,3 +68,37 @@ void test('usage days are decimal, not bash-octal', async () => {
   assert.equal(await runMain(main, ctx, ['010'], io2), 0);
   assert.ok(stdoutText(out2).startsWith('USAGE · last 010 days (no data)\n'));
 });
+
+void test('usage scoped to an account', async () => {
+  const stats = {
+    '2026-11-14':
+      'a1x/liisa/default 1000 100\n' +
+      'a1x/liisa/kids 500 50\n' +
+      'a1x/matti/default 999 99\n' +
+      'b2y/anna/default 250 25\n' +
+      '_all 2000 300\n',
+  };
+  const { ctx } = fixtureCtx({
+    ratelimitStats: 'ip=10\na1x/liisa/default=5\nb2y/anna/default=7\n',
+    stats,
+  });
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['1', 'a1x'], io), 0);
+  const text = stdoutText(out);
+  // only the a1x account and its profiles print — b2y is scoped out
+  assert.ok(text.includes('a1x/liisa/default'));
+  assert.ok(!text.includes('b2y'));
+  // TOTAL is the account's sums (2,499), not _all (2,000), with its own label
+  assert.ok(text.includes('2,499'));
+  assert.ok(!text.includes('2,000'));
+  assert.ok(text.includes('total for a1x'));
+  // LIMITS keeps only this account's refusal counter
+  assert.ok(text.includes('LIMITS · 5 refused'));
+});
+
+void test('usage rejects an invalid account id', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  assert.equal(await runMain(main, ctx, ['1', 'A1X'], io), 1);
+  assert.equal(stderrText(err), 'invalid account ID: A1X\n');
+});
