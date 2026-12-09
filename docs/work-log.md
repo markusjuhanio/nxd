@@ -1,3 +1,48 @@
+## [2026-12-09 23:19] [nxd] [main] core boring batch 2 — command runtime
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 2 covers `core/runtime/cli.ts`, `core/runtime/context.ts` and `core/runtime/config.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-2-command-runtime.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-2-command-runtime.md) — owner pre-approved implementation; `check-plan.sh` prints `plan ok`.
+- Lowercase plain-English comments in the three command-runtime files and mark Batch 2 in the roadmap.
+- Strict TypeScript typing stays; no `any` drift and no behavior, output, path, export, or format change.
+
+**Walkthrough Summary**:
+- Lowercased plain-English prose in 18 comments across `cli.ts`, `context.ts` and `config.ts`; identifiers, output labels and technical names keep their real casing.
+- The three files already used straight, linear control flow, so no structural edit was needed.
+- No exported-name, input, confirmation, realpath, error, EPIPE, sudo, path, parse, merge, output, or type change.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: owner confirmed the main target is straight, linear, explicit boring code — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all three batch files — command output this session.
+- Verified: focused tests pass 7/7 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 2
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/runtime/{cli,context,config}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-2-command-runtime.md
+**Git Context**: `d631f9d` start core boring-code pass (head before this batch)
+**Cycle**: Started 2026-12-09 23:19; Finished -; Plan rounds 0 (Complexity 1, plan review skipped); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 23:03] [nxd] [main] core boring batch 1 — runtime base
 
 **Objective & Rationale**: owner request — continue the zero-behavior core readability cleanup with stricter attention to lowercase comments, plain structure, dead code, and unnecessary abstraction; Batch 1 covers `core/runtime/node.ts`, `core/runtime/errors.ts`, `core/runtime/bin.ts` and `core/runtime/signals.ts`.

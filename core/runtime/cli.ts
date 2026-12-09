@@ -26,8 +26,8 @@ export const processStreams: CommandStreams = {
   stdoutIsTerminal: process.stdout.isTTY,
 };
 
-// Builds the shared `  <label> · <value>` row writer.
-// Long labels are not truncated.
+// builds the shared `  <label> · <value>` row writer.
+// long labels are not truncated.
 export const createRowWriter = (
   streams: CommandStreams,
   width: number,
@@ -45,9 +45,9 @@ export type CommandMain = (
 
 export type ConfirmResult = 'eof' | 'no' | 'yes';
 
-// Reads raw input through the first newline; an unterminated line stays
-// distinguishable. Only spaces and tabs are trimmed, so a carriage return
-// stays in the answer. The prompt is written only for terminal input.
+// reads raw input through the first newline; an unterminated line stays
+// distinguishable. only spaces and tabs are trimmed, so a carriage return
+// stays in the answer. the prompt is written only for terminal input.
 const readAnswer = async (
   streams: CommandStreams,
   prompt: string,
@@ -72,7 +72,7 @@ const readAnswer = async (
       }
     }
   } catch {
-    // Treat broken input as end of input.
+    // treat broken input as end of input.
   }
 
   const line = Buffer.concat(chunks)
@@ -84,8 +84,8 @@ const readAnswer = async (
 
 const YES_PATTERN = /^[yY]([eE][sS])?$/;
 
-// Returns 'eof' when input ends before a newline, unless eofPartial keeps
-// the partial answer. Otherwise the trimmed line is tested as yes or no.
+// returns 'eof' when input ends before a newline, unless eofPartial keeps
+// the partial answer. otherwise the trimmed line is tested as yes or no.
 export const confirm = async (
   streams: CommandStreams,
   prompt: string,
@@ -98,7 +98,7 @@ export const confirm = async (
   return YES_PATTERN.test(line) ? 'yes' : 'no';
 };
 
-// Prints 'cancelled' only for an explicit no; eof stays silent.
+// prints 'cancelled' only for an explicit no; eof stays silent.
 export const confirmOrCancel = async (
   streams: CommandStreams,
   prompt: string,
@@ -110,7 +110,7 @@ export const confirmOrCancel = async (
   return answer === 'yes';
 };
 
-// Compare realpaths so a symlinked command path still matches.
+// compare realpaths so a symlinked command path still matches.
 export const isMainModule = (moduleUrl: string): boolean => {
   const entry = process.argv.at(1);
   if (entry === undefined) {
@@ -123,7 +123,7 @@ export const isMainModule = (moduleUrl: string): boolean => {
   }
 };
 
-// Returns the command result; a thrown error prints to stderr and becomes
+// returns the command result; a thrown error prints to stderr and becomes
 // an exit code.
 export const runMain = async (
   main: CommandMain,
@@ -139,7 +139,7 @@ export const runMain = async (
   }
 };
 
-// Re-exec the resolved entry under sudo and exit with the elevated child's
+// re-exec the resolved entry under sudo and exit with the elevated child's
 // status.
 const rerunWithSudo = async (): Promise<never> => {
   const entryPath = realpathSync(process.argv[1] ?? '');
@@ -155,7 +155,7 @@ export const runEntry = async (options: {
   needsRoot: boolean;
 }): Promise<void> => {
   assertRequiredNodeMajor();
-  // A closed pipe reports EPIPE asynchronously; exit quietly like a normal
+  // a closed pipe reports EPIPE asynchronously; exit quietly like a normal
   // command-line writer instead of printing a stack trace.
   process.stdout.on('error', (error: NodeJS.ErrnoException) => {
     if (error.code === 'EPIPE') {

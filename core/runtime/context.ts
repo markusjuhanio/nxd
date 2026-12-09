@@ -88,7 +88,7 @@ export const serverContext: ServerContext = {
   dnsdistDoh: '/run/dnsdist/doh',
   dnsdistTlsDir: '/etc/dnsdist/tls',
   dnsdistUpstream: '/run/dnsdist/upstream',
-  // Fixed list: the root file check must not be steered by environment
+  // fixed list: the root file check must not be steered by environment
   // variables.
   fileCheckPaths: [
     '/etc/ssh',

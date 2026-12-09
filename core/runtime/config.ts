@@ -2,7 +2,7 @@ import type { ServerContext } from './context.ts';
 
 import { readIfExists } from './fsx.ts';
 
-// Returns every KEY= remainder joined by newlines, with trailing newlines
+// returns every KEY= remainder joined by newlines, with trailing newlines
 // removed.
 export const extractValuesForKey = (text: string, key: string): string => {
   const keyPattern = new RegExp(`^${key}=(.*)$`, 'gm');
@@ -12,8 +12,8 @@ export const extractValuesForKey = (text: string, key: string): string => {
     .replace(/\n+$/, '');
 };
 
-// Parses KEY=value and export KEY=value lines; skips all other lines.
-// Values are trimmed; a matching quote pair strips, otherwise a trailing
+// parses KEY=value and export KEY=value lines; skips all other lines.
+// values are trimmed; a matching quote pair strips, otherwise a trailing
 // ` #` comment is cut.
 export const parseEnvironmentFile = (
   text: string,
@@ -44,7 +44,7 @@ export const parseEnvironmentFile = (
   return values;
 };
 
-// Merges configEnv then caddyOvhEnv; later values win and missing files
+// merges configEnv then caddyOvhEnv; later values win and missing files
 // contribute nothing.
 export const caddyEnvironment = (
   context: ServerContext,
