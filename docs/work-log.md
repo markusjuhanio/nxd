@@ -1,3 +1,46 @@
+## [2026-12-09 20:26] [nxd] [main] core style batch 15 — profiles and profile access
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 15 covers the profile files `core/profiles/lifecycle.ts`, `core/profiles/mobileconfig.ts`, `core/dnsdist/doh.ts` and `core/dnsdist/dot.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-15-profiles-and-profile-access.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-15-profiles-and-profile-access.md) — owner pre-approved implementation, commit and push; `check-plan.sh` prints `plan ok`.
+- Tightens the file headers in `lifecycle.ts`, `doh.ts` and `dot.ts` keeping every fact; `mobileconfig.ts`'s header is already tight; no code reshape — exported names, stored rows, transactions, rollback region, probes, credentials, wire bytes, XML bytes, errors and output stay unchanged.
+- Marks Batch 15 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, store, lifecycle, credential, probe, wire-format, mobileconfig-byte, error or output change.
+- Tightened the `core/profiles/lifecycle.ts`, `core/dnsdist/doh.ts` and `core/dnsdist/dot.ts` file headers keeping every fact; the `core/profiles/mobileconfig.ts` header was already tight and stayed — no code reshape was needed.
+
+**Evidence**:
+- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output last session.
+- Verified: `node --check` clean on the three changed files — command output this session.
+- Verified: focused tests pass 61/61 — command output this session.
+- Verified: `npm run check` green — 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; owner waived Finnish walkthroughs for the remaining batches — use short plain-English summaries.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 15
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/profiles/lifecycle.ts, core/dnsdist/{doh,dot}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-15-profiles-and-profile-access.md
+**Git Context**: `0c5ff7c` refactor user records (head)
+**Cycle**: Started 2026-12-09 20:26; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 18:54] [nxd] [main] core style batch 14 — user records and lifecycle
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 14 covers the user files `core/users/users.ts`, `core/users/lifecycle.ts`, `core/users/own-domains.ts` and `core/users/users-cdb.ts`.

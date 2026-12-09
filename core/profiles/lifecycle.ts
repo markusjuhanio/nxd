@@ -1,9 +1,9 @@
 // core/profiles/lifecycle.ts — the profile write side: add/delete
-// profile and the three secret rotations as typed functions — data
-// out, NxdError/ExecError on failure, no io, no prompts, no exit
-// codes. Commands print and confirm. Every mutation is one writeStore
+// profile and the secret rotations as typed functions — data out,
+// NxdError/ExecError on failure, no io, no prompts, no exit codes.
+// Commands print and confirm. Every mutation is one writeStore
 // transaction — the duplicate/quota checks run on the transaction's
-// own rows and each write appends a data.log audit line; the bundle
+// own rows, each write appends a data.log audit line and the bundle
 // republish is the only publish.
 import type { DatabaseSync } from 'node:sqlite';
 
