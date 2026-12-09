@@ -1,11 +1,8 @@
 // core/checks/probes.ts — the network and file probes the health
 // report runs. The DoH probe runs over node:http2 (dnsdist's DoH is
 // h2-only), the DoT wire probe over node:tls; both are injectable for
-// tests. Related helpers live elsewhere: the cert readers in
-// core/dnsdist/certs.ts, the DoH transport in core/dnsdist/doh.ts,
-// the caddy log window in core/system/caddy.ts, the updates-status
-// reader in core/system/updates.ts, modificationTimeSeconds in
-// core/runtime/fsx.ts.
+// tests. Related helpers: core/dnsdist/certs.ts, core/dnsdist/doh.ts,
+// core/system/caddy.ts, core/system/updates.ts, core/runtime/fsx.ts.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';

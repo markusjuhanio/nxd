@@ -1,3 +1,46 @@
+## [2026-12-09 21:07] [nxd] [main] core style batch 19 — check probes and machine data
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 19 covers the four check helper files `core/checks/machine.ts`, `core/checks/probes.ts`, `core/checks/ports.ts` and `core/checks/iptag.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-19-check-probes-and-machine-data.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-19-check-probes-and-machine-data.md) — owner pre-approved implementation; `check-plan.sh` prints `plan ok`.
+- Tightens the four file headers keeping every fact. Spawned commands and arguments, parse rules, thresholds, port lists, failure values, error propagation and exported names stay unchanged.
+- Marks Batch 19 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, probe-command/argument, parser input/output, threshold, port-list, failure-value, error or output change.
+- Tightened the four file headers keeping every fact; all useful spec comments kept.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — owner message this session.
+- Verified: `node --check` clean on all four files — command output this session.
+- Verified: focused tests pass 63/63 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; owner waived Finnish walkthroughs for the remaining batches — use short plain-English summaries; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 19
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/checks/{machine,probes,ports,iptag}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-19-check-probes-and-machine-data.md
+**Git Context**: `cab67b9` refactor check collectors (head)
+**Cycle**: Started 2026-12-09 21:07; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 20:50] [nxd] [main] core style batch 18 — check collectors
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 18 covers the four check-collector files `core/checks/check.ts`, `core/checks/details.ts`, `core/checks/domain.ts` and `core/checks/profile.ts`.

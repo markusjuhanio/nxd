@@ -1,6 +1,6 @@
 // core/checks/machine.ts — /proc readers and tool-output parsers
-// shared by check-all and check-details. The readers spawn or read
-// files; the parsers stay pure for tests.
+// shared by check-all and check-details. Readers spawn or read
+// files; parsers stay pure for tests.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
