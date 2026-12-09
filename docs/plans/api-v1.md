@@ -50,6 +50,7 @@ Partner level — **data layer implemented** (2026-12): the store has a `partner
 ## Security
 
 - Sessions: HttpOnly, Secure, SameSite=Strict cookie; CSRF token on changes; CORS only for `https://app.nxd.fi`.
+- Session transport: no `Authorization` header and no token in JavaScript — the browser attaches the `nxd_session` cookie to every request automatically. The Angular app sends `withCredentials: true` once in an HTTP interceptor (`app.` and `api.` are different origins but the same site, so `SameSite=Strict` still applies); sign-out is a POST to `/auth/logout`, which deletes the session row and clears the cookie.
 - Rate limits per IP and per account (`@fastify/rate-limit`), login attempt limit.
 - Logs: no IPs beyond 24 h (same rule as Caddy), no secrets, no domain names of customers.
 - Errors: `ExecError` messages embed the child's full argv (e.g. a `sqlite3` call containing customer IPs and domains — `core/runtime/exec.ts:78-91`). The API maps error kinds to its own safe messages and never returns raw `ExecError` text to customers.
