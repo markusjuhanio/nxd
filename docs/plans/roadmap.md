@@ -332,29 +332,29 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 
 **Core style batch series** — owner-approved split 2026-12-09: 23 small zero-behavior batches cover all 83 `core/**/*.ts` files exactly once. Each batch is its own Planned task, change review and commit. Series rule: every batch completion must end with a concise, practical walkthrough in Finnish; keep code identifiers, file paths and technical terms in English; explain the inputs, step-by-step flow and outputs of the refactored files. Batch order:
 
-- **B1 runtime base** — **in progress** — `core/runtime/node.ts`, `core/runtime/errors.ts`, `core/runtime/bin.ts`, `core/runtime/signals.ts`
-- **B2 command runtime** — **in progress** — `core/runtime/cli.ts`, `core/runtime/context.ts`, `core/runtime/config.ts`
+- **B1 runtime base** — done 2026-12-09 (start core style batch series) — `core/runtime/node.ts`, `core/runtime/errors.ts`, `core/runtime/bin.ts`, `core/runtime/signals.ts`
+- **B2 command runtime** — done 2026-12-09 (refactor command runtime files) — `core/runtime/cli.ts`, `core/runtime/context.ts`, `core/runtime/config.ts`
 - **B3 process and file primitives** — done 2026-12-09 (refactor process and file primitives) — `core/runtime/exec.ts`, `core/runtime/exec-pipe.ts`, `core/runtime/exec-stream.ts`, `core/runtime/fsx.ts`
 - **B4 pure shared helpers** — done 2026-12-09 (clean pure helper comments) — `core/pure/validate.ts`, `core/pure/format.ts`, `core/pure/doh.ts`
 - **B5 store engine** — done 2026-12-09 (refactor store engine files) — `core/store/db.ts`, `core/store/schema.ts`, `core/store/guards.ts`, `core/store/rows.ts`
 - **B6 store publish path** — done 2026-12-09 (refactor store publish files) — `core/store/publish.ts`, `core/store/tables/lists.ts`, `core/store/tables/safesearch.ts`
-- **B7 store identity tables** — **in progress** — `core/store/tables/accounts.ts`, `core/store/tables/users.ts`, `core/store/tables/partners.ts`
-- **B8 store policy tables** — **in progress** — `core/store/tables/debug.ts`, `core/store/tables/limits.ts`, `core/store/tables/own-domains.ts`
-- **B9 cdb format** — **in progress** — `core/cdb/names.ts`, `core/cdb/records.ts`, `core/cdb/read.ts`
-- **B10 cdb build and decisions** — **in progress** — `core/cdb/write.ts`, `core/cdb/bundle.ts`, `core/cdb/decide.ts`
-- **B11 list rules and catalogs** — **in progress** — `core/lists/blocklist.ts`, `core/lists/sources.ts`, `core/lists/whitelist.ts`, `core/lists/provenance.ts`
-- **B12 network update jobs** — **in progress** — `core/lists/fetch.ts`, `core/dnsdist/safesearch.ts`, `core/system/safesearch.ts`, `core/system/dyndns.ts`
-- **B13 accounts and partners** — **in progress** — `core/accounts/accounts.ts`, `core/accounts/lifecycle.ts`, `core/partners/partners.ts`, `core/partners/lifecycle.ts`
-- **B14 user records and lifecycle** — **in progress** — `core/users/users.ts`, `core/users/lifecycle.ts`, `core/users/own-domains.ts`, `core/users/users-cdb.ts`
-- **B15 profiles and profile access** — **in progress** — `core/profiles/lifecycle.ts`, `core/profiles/mobileconfig.ts`, `core/dnsdist/doh.ts`, `core/dnsdist/dot.ts`
-- **B16 dnsdist service operations** — **in progress** — `core/dnsdist/dnsdist.ts`, `core/dnsdist/certs.ts`, `core/dnsdist/debug.ts`, `core/dnsdist/limits.ts`
-- **B17 dnsdist rate and usage data** — **in progress** — `core/dnsdist/ratelimit.ts`, `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts`, `core/system/status-stats.ts`
-- **B18 check collectors** — **in progress** — `core/checks/check.ts`, `core/checks/details.ts`, `core/checks/domain.ts`, `core/checks/profile.ts`
-- **B19 check probes and machine data** — **in progress** — `core/checks/machine.ts`, `core/checks/probes.ts`, `core/checks/ports.ts`, `core/checks/iptag.ts`
-- **B20 check files and status** — **in progress** — `core/checks/files.ts`, `core/checks/lists.ts`, `core/checks/since.ts`, `core/checks/status.ts`
-- **B21 backup and recovery operations** — **in progress** — `core/system/backups.ts`, `core/system/restore.ts`, `core/system/jobs.ts`, `core/system/updates.ts`
-- **B22 system services and public output** — **in progress** — `core/system/caddy.ts`, `core/system/command-list.ts`, `core/system/status-page.ts`
-- **B23 network events and WireGuard** — **in progress** — `core/system/events.ts`, `core/system/wireguard.ts`, `core/pure/wireguard.ts`
+- **B7 store identity tables** — done 2026-12-09 (refactor store identity tables) — `core/store/tables/accounts.ts`, `core/store/tables/users.ts`, `core/store/tables/partners.ts`
+- **B8 store policy tables** — done 2026-12-09 (refactor store policy tables) — `core/store/tables/debug.ts`, `core/store/tables/limits.ts`, `core/store/tables/own-domains.ts`
+- **B9 cdb format** — done 2026-12-09 (refactor cdb format files) — `core/cdb/names.ts`, `core/cdb/records.ts`, `core/cdb/read.ts`
+- **B10 cdb build and decisions** — done 2026-12-09 (refactor cdb build and decisions) — `core/cdb/write.ts`, `core/cdb/bundle.ts`, `core/cdb/decide.ts`
+- **B11 list rules and catalogs** — done 2026-12-09 (refactor list rules and catalogs) — `core/lists/blocklist.ts`, `core/lists/sources.ts`, `core/lists/whitelist.ts`, `core/lists/provenance.ts`
+- **B12 network update jobs** — done 2026-12-09 (refactor network update jobs) — `core/lists/fetch.ts`, `core/dnsdist/safesearch.ts`, `core/system/safesearch.ts`, `core/system/dyndns.ts`
+- **B13 accounts and partners** — done 2026-12-09 (refactor accounts and partners) — `core/accounts/accounts.ts`, `core/accounts/lifecycle.ts`, `core/partners/partners.ts`, `core/partners/lifecycle.ts`
+- **B14 user records and lifecycle** — done 2026-12-09 (refactor user records) — `core/users/users.ts`, `core/users/lifecycle.ts`, `core/users/own-domains.ts`, `core/users/users-cdb.ts`
+- **B15 profiles and profile access** — done 2026-12-09 (refactor profile access) — `core/profiles/lifecycle.ts`, `core/profiles/mobileconfig.ts`, `core/dnsdist/doh.ts`, `core/dnsdist/dot.ts`
+- **B16 dnsdist service operations** — done 2026-12-09 (refactor dnsdist service operations) — `core/dnsdist/dnsdist.ts`, `core/dnsdist/certs.ts`, `core/dnsdist/debug.ts`, `core/dnsdist/limits.ts`
+- **B17 dnsdist rate and usage data** — done 2026-12-09 (refactor rate and usage data) — `core/dnsdist/ratelimit.ts`, `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts`, `core/system/status-stats.ts`
+- **B18 check collectors** — done 2026-12-09 (refactor check collectors) — `core/checks/check.ts`, `core/checks/details.ts`, `core/checks/domain.ts`, `core/checks/profile.ts`
+- **B19 check probes and machine data** — done 2026-12-09 (refactor check probes) — `core/checks/machine.ts`, `core/checks/probes.ts`, `core/checks/ports.ts`, `core/checks/iptag.ts`
+- **B20 check files and status** — done 2026-12-09 (refactor check files) — `core/checks/files.ts`, `core/checks/lists.ts`, `core/checks/since.ts`, `core/checks/status.ts`
+- **B21 backup and recovery operations** — done 2026-12-09 (refactor backup operations) — `core/system/backups.ts`, `core/system/restore.ts`, `core/system/jobs.ts`, `core/system/updates.ts`
+- **B22 system services and public output** — done 2026-12-09 (refactor system services) — `core/system/caddy.ts`, `core/system/command-list.ts`, `core/system/status-page.ts`
+- **B23 network events and WireGuard** — done 2026-12-09 (refactor events and wireguard) — `core/system/events.ts`, `core/system/wireguard.ts`, `core/pure/wireguard.ts`
 
 ## 10. `why`: show the source list behind a blocked domain
 
