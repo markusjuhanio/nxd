@@ -93,7 +93,7 @@ export const getUsage = (
   // merge the current and legacy stats keys.
   const accountsByName = new Map<string, UsageAccount>();
   const seenRows = new Set<string>();
-  for (const profileRow of readProfiles(context)) {
+  for (const profileRow of readProfiles(context, accountId)) {
     const rowKey = profileKey(
       profileRow.acct,
       profileRow.user,
