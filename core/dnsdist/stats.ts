@@ -30,17 +30,16 @@ export const listStatsDayFiles = (
   context: ServerContext,
   days: number,
   nowMilliseconds: number,
-  accountId?: string,
 ): StatsDayFile[] => {
   const dayFiles: StatsDayFile[] = [];
   for (let daysAgo = 0; daysAgo < days; daysAgo++) {
     const date = formatDateDaysAgo(daysAgo, nowMilliseconds);
     const path = `${context.statsDir}/${date}.stats`;
     if (isReadableFile(path)) {
-      dayFiles.push({ accountId, date, daysAgo, path });
+      dayFiles.push({ date, daysAgo, path });
     }
   }
-  return dayFiles.filter((file) => file.accountId === accountId);
+  return dayFiles;
 };
 
 // Read today's dnsdist totals from today's stats file `_all` row. Fields 2

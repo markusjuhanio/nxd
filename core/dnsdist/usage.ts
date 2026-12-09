@@ -49,10 +49,7 @@ export const getUsage = (
   days: number,
   accountId?: string,
 ): UsageData => {
-  // parse days to integer
-  days = parseInt(String(days));
-
-  if (days < 1) {
+  if (!Number.isInteger(days) || days < 1) {
     throw new NxdError('invalid', 'days must be a number, at least 1');
   }
 
@@ -63,13 +60,7 @@ export const getUsage = (
   const nowMilliseconds = context.dependencies.nowMilliseconds ?? Date.now();
 
   // The oldest existing day in the window; null means no data.
-  // if accountId is provided, only include stats files for that account
-  const statsFiles = listStatsDayFiles(
-    context,
-    days,
-    nowMilliseconds,
-    accountId,
-  );
+  const statsFiles = listStatsDayFiles(context, days, nowMilliseconds);
   const firstDay =
     statsFiles.length === 0 ? null : statsFiles[statsFiles.length - 1].date;
 
@@ -137,13 +128,35 @@ export const getUsage = (
     });
   }
 
+  // handle scoping if accountId is present, otherwise default to totals
+  const scopedTotal = { ...sumForKey('_all') };
+  let scopedLimits = { ...readRateLimit(context) };
+
+  if (accountId) {
+    const perAccount = accountsByName.get(accountId);
+
+    scopedTotal.blocked = perAccount ? perAccount.blocked : 0;
+    scopedTotal.queries = perAccount ? perAccount.queries : 0;
+
+    const entriesPerAccount = scopedLimits.entries.filter((v) =>
+      v.key.startsWith(`${accountId}/`),
+    );
+
+    scopedLimits = {
+      ...scopedLimits,
+      entries: entriesPerAccount,
+      ip: 0,
+      user: entriesPerAccount.reduce((acc, val) => acc + Number(val.value), 0),
+    };
+  }
+
   // The rate-limit refusal counters.
   return {
     accounts: [...accountsByName.values()],
     days,
     firstDay,
-    limits: readRateLimit(context),
-    total: sumForKey('_all'),
+    limits: scopedLimits,
+    total: scopedTotal,
     windowStart: formatDateDaysAgo(days - 1, nowMilliseconds),
   };
 };
