@@ -42,6 +42,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 | | `TCP 8853` | dnsdist | DoT backend (TLS terminated by dnsdist + PROXY v2, TLS 1.3 minimum via `minTLSVersion`). |
 | | `TCP/UDP 53` | dnsdist | Plain-DNS listener for the host itself. |
 | | `TCP/UDP 5335` | unbound | Recursive validating root resolver. |
+| | `TCP 8080` | api | Loopback-only Fastify JSON API (`api.service` as `nxd-api`, §3.5) — `check`'s `Services` row covers it and `EXPECTED_LISTENING_PORTS` expects `tcp/8080`. |
 
 ## 3. Component Specifications
 
@@ -95,6 +96,13 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Hardening Options**: `hide-identity: yes`, `hide-version: yes`, `qname-minimisation: yes`, `harden-below-nxdomain: yes` (`hardening.conf`), `use-caps-for-id: yes` (`resolver.conf` — 0x20 case randomization against off-path spoofing), `private-address` list including loopback `127.0.0.0/8` + `::1/128` (`resolver.conf` — strips answers pointing at local ranges, DNS-rebinding guard).
 - **Threads**: `num-threads` is per-host in `/etc/unbound/unbound.conf.d/host-threads.conf` (the host's CPU count) — outside the repo and manifest; `resolver.conf` deliberately does not set it (it sorts last in the `*.conf` glob and would shadow the host file). A missing file → unbound default `1`.
 - **Expired answers**: `serve-expired` + `serve-expired-client-timeout: 0` (`performance.conf`) — an expired answer is served at once and refreshed in the background; `0` pins the pre-1.23 default so a newer unbound adds no ~1.8 s wait (dns-speed decision 2026-11-24).
+- **Caches & prefetch** (`performance.conf`): `msg-cache-size` 100m, `rrset-cache-size` 200m, `key-cache-size` 10m, `prefetch-key: yes`, `serve-expired-ttl: 86400`, `cache-min-ttl: 300`.
+
+### 3.5. api (Account JSON API — roadmap item 7)
+- **Runtime**: `api.service` — a Fastify app (`api/server/server.ts`), `Restart=always`, runs as the unprivileged `nxd-api` user/group, listens `127.0.0.1:8080` only (`api/server/config.ts`), all routes under the `/api` prefix (`api/routes/`).
+- **Endpoints**: `GET /api/health` (`systemRoutes.ts`) plus the account reads in `userRoutes.ts` — `GET /api/accounts/:accountId`, `/users`, `/users/:userName`, `/users/:userName/profiles/:profile`, `/accounts/:accountId/usage/:days`. Every route is a GET; Fastify schemas in `api/schemas/` validate the params.
+- **Data path**: every account-read route calls `ctl()` (`api/server/ctl.ts`) → `sudo -n /usr/bin/node /opt/nxd/commands/api/api-ctl.ts <action> <args>` → one JSON line on stdout (`GET /api/health` answers `{ok:true}` directly, no `ctl()`). The sudoers rule `nxd-api ALL=(root) NOPASSWD: /usr/bin/node /opt/nxd/commands/api/api-ctl.ts *` (`server/system/sudoers-20-nxd-api`, KI-SERVER-03) is the only privilege boundary — `api-ctl`'s `allowedActions` whitelist and per-action arg validators decide what the API can read, and `getUsage` is capped at 90 days there. `NxdError` kinds map to HTTP statuses in `api/server/handlers.ts` (`not-found`→404, `invalid`/`usage`→400, `conflict`/`limit`→409, `unauthorized`→401, `forbidden`→403, `failed`→500); a non-zero `api-ctl` exit surfaces as `failed` unless stdout carried a propagated `{error:{kind,message}}`.
+- **Exposure**: loopback only, no HTTP auth layer — the trust boundary is the host itself; nothing routes WAN traffic to `:8080`.
 
 ## 4. Query Lifecycle Sequence
 

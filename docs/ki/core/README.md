@@ -17,7 +17,7 @@ related_files:
 
 # Core Knowledge Index
 
-Shared TypeScript core (`core/`, repo root) used by `commands/` scripts, the planned API (`api/`) and the web clients. Work order: `docs/plans/roadmap.md`.
+Shared TypeScript core (`core/`, repo root) used by `commands/` scripts, the API (`api/` — under construction, roadmap item 7) and the planned web clients. Work order: `docs/plans/roadmap.md`.
 
 ## Knowledge Module Registry
 
@@ -31,7 +31,7 @@ Shared TypeScript core (`core/`, repo root) used by `commands/` scripts, the pla
 
 Rules that forbid or limit an action, gathered here because the index is read on every task and the modules only when the task touches them. Details in the module named.
 
-- Run time: ✗runtime deps/`node_modules` on the server — `node:` built-ins only (KI-CORE-01).
+- Run time (`core/`/`commands/`/`server/` code): ✗runtime deps/`node_modules` on the server — `node:` built-ins only; the `api/` workspace is the exception (Fastify via the `npm-ci` deploy action, KI-SERVER-04).
 - Syntax: ✗non-erasable TypeScript (`enum`, runtime `namespace`, parameter properties, import aliases) (KI-CORE-01).
 - `core/pure/`: ✗`node:` imports — must stay browser/API-safe (KI-CORE-01).
 - External programs: only via `core/runtime/exec*.ts` argv arrays; ✗shell `argv[0]` basenames (rejected unless `allowShell: true`) (KI-CORE-01).
@@ -51,3 +51,4 @@ S0 landed the skeleton (2026-11-13): `core/pure/*`, `core/exec.ts`, `core/node.t
  Follow-up same day (2026-11-22): the public dnsdist DoH listener `:8443` retired — `addDOHLocal` rebinds loopback `127.0.0.1:8053` with no cert and `keepIncomingHeaders=true`; Caddy's `*.{$DOMAIN}` `/dns-query` route proxies pooled h2c to `127.0.0.1:8053` and copies the client SNI into the `x-nxd-sni` request header (`header_up`), so one upstream connection serves every profile — the `tls_server_name`-as-credential + `keepalive off` shape (a fresh TLS dial per query, ~100 ms measured) is gone; dnsdist's FFI reads `x-nxd-sni` for DoH (proto 5), TLS SNI stays the DoT credential (proto 4); `:8443` drops out of ufw port lists (v4+v6), the WAN port-forward, `EXPECTED` listeners and the port-filtering fixtures; `check`'s `dohProbe` keeps targeting `127.0.0.1:443` (the client path, unchanged).
  Roadmap item 4d task (P7) (2026-11-23): `profiles.path` dropped — the `/dns-<hex>` credential field dead since roadmap 4f removed from `ProfileRow`/`STORE_SCHEMA`/the profile SELECT+INSERT lists, `add-profile` stops generating the token, `openStore`'s one-way column drop (the `ecs` pattern) now loops over `['ecs','path']`, the migration test covers both columns and the "SNI is the only credential key" test keeps its stray-key asserts on literal `/…` keys.
 Roadmap item 4d task (D2) (2026-11-23): the SafeSearch addresses move into the store — `safesearch-update` writes the resolved addresses to a new `safesearch` table (`target` primary key, `ips` comma-joined sorted) via `writeStore`, so the write gets one `data.log` audit line and republishes `users.cdb`+`config.cdb` in the same bundle version; output is `updated`/`no change`, a missing store fails `data store missing` (`not-found`) and a resolve failure keeps the old addresses. `configCdbEntries(db)` builds `safe/<target>` from `listSafesearchRows`, `getWhy`'s kids check matches `live` against the stored addresses, `restore-test` verifies the table inside `state/data.sqlite`; `safesearch.lua` (the last generated `.lua` data file), `renderSafeSearchLua`/`parseSafeSearchLua`, `publishConfigCdb` and `ctx.safesearchLua` deleted — file-check watches no generated data file anymore.
+ Roadmap item 7 phase 0+1 (2026-11-29 → 2026-12-02): the `api/` workspace landed — `api/server/{server,config,ctl,handlers}.ts`, `api/routes/{system,user}Routes.ts`, `api/schemas/` (Fastify `^5.12.8`, the workspace's only runtime dep — `node_modules` reaches the server via the deploy `npm-ci` action); `commands/api/api-ctl.ts` is the sudo'd JSON dispatcher (`allowedActions` whitelist + arg validators, `needsRoot`); `programPaths.npm` added; the manifest ships `api/`→`/opt/nxd/api/`, `package-lock.json`→`/opt/nxd/package-lock.json`, `api.service`/`api.service.d` and `sudoers-20-nxd-api`; routes so far `GET /api/health` plus the account reads (`getAccount`/`getAccountUsers`/`getUser`/`getUserProfile`/`getUsage` — days capped 1–90).

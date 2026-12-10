@@ -1,3 +1,45 @@
+## [2026-12-10 14:54] [nxd] [main] sync-kis audit — audited `9b70312`
+
+**Objective & Rationale**: owner ran `/sync-kis` — full audit of every Active domain's KIs (`core/`, `server/`) against committed code at `9b70312` (the B1–B23 boring-code series head; no prior `sync-kis-state`, so no early exit). One read-only scout per domain; every scout lead re-verified against code before editing.
+
+**Walkthrough Summary**:
+- `docs/ki/core/01-shared-core.md`: `api/` Fastify/`npm-ci` exception on the node:-only runtime line and the deployment bullet (manifest `api/`+`package-lock.json` rows, `npm ci --omit=dev`, `visudo -cf` + list-lint preflight steps); `runEntry` EPIPE stdout handler; `programPaths.npm`; `NxdErrorKind` +`forbidden`/`unauthorized`; `fsx` pid-less stale-lock reclaim + `modificationTimeSeconds`; `doh.ts` +`DOH_PROBE_QUERY`/`MOBILECONFIG_FILE_NAME`/`buildMobileconfigUrl`; `limits.formatLimitTargetKey`; `stats.readAllTimeStatsTotals` in-process read; `ownDomainKey`; `users.listAccountUsers`; `profile not found` acct-qualified message; `openStore` guarded `accounts.partner_id` ALTER (the one remaining migration); `buildBlocklistEntries` generator; `CHECK_SERVICES` incl. `api`; `probes.readDigOutput`.
+- `docs/ki/core/README.md`: api no longer "planned" in the intro; Action Guard scopes the no-runtime-deps rule with the api exception; Status log gained the roadmap-7 api landing entry (skeleton 2026-11-29 → phase 1 2026-12-02).
+- `docs/ki/server/01`: `tcp/8080` loopback port row, unbound `performance.conf` cache/prefetch keys, new §3.5 api component (Fastify `127.0.0.1:8080` as `nxd-api`, GET-only `/api/*` routes, `ctl()` → `sudo -n api-ctl` data path, sudoers boundary, loopback/no-auth exposure).
+- `docs/ki/server/README.md`: api row in the Component Interconnect Matrix.
+- `docs/ki/server/04`: `backup.status` writes `TS`/`SIZE`/`COUNT`/`FREE` (`readBackupStatus` reads three — `SIZE` has no reader).
+- `docs/ki/server/05`: `api-ctl` action list completed with `getUsage <days> <accountId>` (1–90).
+- `docs/ki/server/06`: partner commands + full `api-ctl` `allowedActions` set (done pre-summary).
+- `docs/ki/conventions.md`: TS rule scope — `api/` is the npm-workspace exception; deploy-paths list gained `api/` + `package-lock.json`.
+
+**Evidence**:
+- Verified: every edited statement against the cited code/config this session (`api/server/{config,server,ctl,handlers}.ts`, `api/routes/*.ts`, `commands/api/api-ctl.ts`, `server/systemd/api.service*`, `server/system/sudoers-20-nxd-api`, `server/unbound/performance.conf`, `core/checks/{probes,status,check}.ts`, `core/system/backups.ts`, `core/runtime/{cli,bin,fsx,errors}.ts`, `core/pure/doh.ts`, `core/dnsdist/{limits,stats}.ts`, `core/users/{own-domains,users}.ts`, `core/profiles/mobileconfig.ts`, `core/store/db.ts`, `core/lists/blocklist.ts`, scout-verified export lists).
+- Verified: scout reports — server scout zero contradictions; core scout leads all re-read before editing.
+- Verified: `git diff -- docs/ki/` contains only intended lines; secret-pattern grep clean — command output this session.
+
+**Unverified / open**:
+- `docs/ki/README.md` still lists `api/` → `docs/ki/api/` as Planned — the api skeleton is live and its behavior is documented inside the server modules; whether `docs/ki/api/` should become its own Active domain is the owner's call (flagged, not changed).
+- Server scout could not read three >2000-char KI line tails (KI-05:96, KI-02:129, KI-06:29); tails spot-recovered via `cut`/`sed` and match the code.
+- `/etc/ufw/user.rules` (KI-03 SSH restriction) and the sshd `KexAlgorithms` runtime claim are not repo state — owner can check on `mini`.
+
+**Execution Rules**: KIs outrank code — only lines the code contradicts or clearly omits were changed; dated Status entries left as history.
+
+**Current Status / TODOs**:
+- [x] audit both Active domains
+- [x] verify scout leads, edit KIs
+- [x] work-log + `sync-kis-state`
+- [x] owner review → commit + push (owner approved)
+
+**Blockers**: None
+
+**Files Modified**: docs/ki/conventions.md, docs/ki/core/{README.md,01-shared-core.md}, docs/ki/server/{README.md,01-architecture-and-flow.md,04-operations-and-deploy.md,05-monitoring-and-cli.md,06-conventions.md}, docs/work-log.md
+**Plan**: None
+**Verification Status**: N/A
+**Pushed**: With this commit
+**Deployed**: Not needed (docs only, not in `server/manifest`)
+**Status**: Done
+**Git Context**: audited `9b70312`
+
 ## [2026-12-10 14:23] [nxd] [main] core boring batch 23 — network events and WireGuard
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 23 (final batch) covers `core/system/events.ts`, `core/system/wireguard.ts` and `core/pure/wireguard.ts`.
@@ -984,49 +1026,6 @@
 **Pushed**: No
 **Deployed**: No
 **Status**: In progress
-
-## [2026-12-09 22:11] [nxd] [main] core style batch 23 — network events and WireGuard
-
-**Objective & Rationale**: owner request — last of the 23-batch zero-behavior cleanup of `core/`; Batch 23 covers the three files `core/system/events.ts`, `core/system/wireguard.ts` and `core/pure/wireguard.ts`.
-
-**Implementation Plan Summary**:
-- Plan: [core-style-batch-23-network-events-and-wireguard.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-23-network-events-and-wireguard.md) — owner pre-approved implementation.
-- Tightens the file headers keeping every fact, and flattens the two nested-ternary picks — the WEB `color` pick in `streamLiveEvents` and the runtime `preSharedKeyState` pick in `inventoryPreSharedKeys` — into `if`/`else` on the same conditions.
-- Marks Batch 23 as in progress in `docs/plans/roadmap.md`.
-
-**Walkthrough Summary**:
-- Implemented the cleanup with no exported-name, emit-line, color, clip, stream-argv, poll-interval, parse-rule, state, mode, error, or output change.
-- Tightened the `events.ts` and `wireguard.ts` headers keeping every fact; the `core/pure/wireguard.ts` header already fit; all useful spec comments kept; both value picks now read as `if`/`else` on the same conditions.
-
-**Evidence**:
-- Verified: owner pre-approved implementation and the batch series — owner message this session.
-- Verified: `node --check` clean on all three files — command output this session.
-- Verified: focused tests pass 42/42 — command output this session.
-- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
-- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
-- Verified: owner deploy output shows `repo: 98f3253 · deployed: 98f3253`, `deployed 98f3253`, `baseline saved`, and `check` output `WORKS` — owner output this session.
-
-**Execution Rules**: zero behavior change; owner waived Finnish walkthroughs for the remaining batches — use short plain-English summaries; owner pre-approved commit and push.
-
-**Current Status / TODOs**:
-- [x] plan approval
-- [x] implement Batch 23
-- [x] `npm run check` green
-- [x] change review
-- [x] handoff with walkthrough
-- [x] commit + push
-
-**Blockers**: None
-
-**Files Modified**: core/system/{events,wireguard}.ts, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-23-network-events-and-wireguard.md
-**Git Context**: `98f3253` refactor events and wireguard (head)
-**Cycle**: Started 2026-12-09 22:11; Finished 2026-12-09 22:24; Plan rounds 0 (Complexity 3, plan review skipped); Change rounds 1; Owner steps -/-
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (98f3253)
-**Deployed**: Yes (98f3253)
-**Status**: Done
 
 ## [2026-12-09 22:07] [nxd] [main] core style batch 22 — system services and public output
 
