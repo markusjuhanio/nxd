@@ -12,7 +12,7 @@ import { listLimitRows } from './tables/limits.ts';
 import { listPartnerRows } from './tables/partners.ts';
 import { listProfileRows } from './tables/users.ts';
 
-// The row set replaceStoreRows and loadStoreRows swap as a whole in tests.
+// the row set replaceStoreRows and loadStoreRows swap as a whole in tests.
 export interface StoreRows {
   accounts: AccountRow[];
   debug: DebugRow[];
@@ -21,7 +21,7 @@ export interface StoreRows {
   profiles: ProfileRow[];
 }
 
-// Replaces the whole store content with the given row sets. users rows are
+// replaces the whole store content with the given row sets. users rows are
 // derived from the (acct, user) pairs in the profile rows.
 export const replaceStoreRows = (
   database: DatabaseSync,
@@ -109,7 +109,7 @@ export const replaceStoreRows = (
   }
 };
 
-// Reads the store back in deterministic row order.
+// reads the store back in deterministic row order.
 export const loadStoreRows = (database: DatabaseSync): StoreRows => {
   return {
     accounts: listAccountRows(database),

@@ -1,3 +1,50 @@
+## [2026-12-10 05:51] [nxd] [main] core boring batch 5 — store engine
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 5 covers `core/store/db.ts`, `core/store/schema.ts`, `core/store/guards.ts` and `core/store/rows.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-5-store-engine.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-5-store-engine.md) — owner pre-approved implementation; Complexity 3 means no independent plan review; `check-plan.sh` prints `plan ok`.
+- Flatten one legacy-shape check, keep the explicit row-insert code unchanged, and lowercase plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no schema, migration, permission, transaction, backup, row, error, output, export, or format change.
+
+**Walkthrough Summary**:
+- `isPreSplitStoreShape` now reads the legacy limits-key row into a named constant before the early return.
+- The explicit repeated row-insert blocks stay unchanged; no new abstraction was added.
+- `guards.ts` already had no comment or control-flow cleanup to make.
+- 12 plain-English comments were lowercased across `db.ts`, `schema.ts` and `rows.ts`; identifiers, SQL terms, and technical names keep their real casing.
+- Schema text and order, migrations, orphan sweep, permissions, transaction order, backup behavior, row order, and error text stay untouched.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: the existing store tests use real SQLite files and cover the refusal, migration, transaction, permission, and row swap paths — `tests/core/store/db.test.ts` read this session.
+- Verified: `node --check` clean on all four batch files — command output this session.
+- Verified: focused tests pass 19/19 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 5
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/store/{db,schema,rows}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-5-store-engine.md
+**Git Context**: `af05779` flatten pure helper control flow (head before this batch)
+**Cycle**: Started 2026-12-10 05:51; Finished -; Plan rounds 0 (Complexity 3, plan review skipped); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-10 00:01] [nxd] [main] core boring batch 4 — pure shared helpers
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 4 covers `core/pure/validate.ts`, `core/pure/format.ts` and `core/pure/doh.ts`.

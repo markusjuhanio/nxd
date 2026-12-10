@@ -8,16 +8,13 @@ import { STORE_SCHEMA } from './schema.ts';
 const BUSY_TIMEOUT_MILLISECONDS = 5000;
 const SQLITE_BUSY_CODE = 5;
 
-// Detects a pre-account-split store by its legacy column shapes. The
+// detects a pre-account-split store by its legacy column shapes. the
 // read-only pragma checks keep a refused store byte-identical.
 export const isPreSplitStoreShape = (database: DatabaseSync): boolean => {
-  const hasLegacyLimitsKey =
-    database
-      .prepare(
-        "SELECT name FROM pragma_table_info('limits') WHERE name = 'key'",
-      )
-      .get() !== undefined;
-  if (hasLegacyLimitsKey) {
+  const legacyLimitsKeyRow = database
+    .prepare("SELECT name FROM pragma_table_info('limits') WHERE name = 'key'")
+    .get();
+  if (legacyLimitsKeyRow !== undefined) {
     return true;
   }
   const userColumns = database
@@ -46,7 +43,7 @@ export const openStore = (
     timeout: options?.timeout ?? BUSY_TIMEOUT_MILLISECONDS,
   });
 
-  // The shape check runs before the WAL pragma so a refused store stays byte-identical.
+  // the shape check runs before the WAL pragma so a refused store stays byte-identical.
   if (isPreSplitStoreShape(database)) {
     database.close();
     throw new NxdError('failed', 'data store predates the account/user split');
@@ -55,7 +52,7 @@ export const openStore = (
   database.exec('PRAGMA journal_mode=WAL');
   database.exec(STORE_SCHEMA);
 
-  // Adds accounts.partner_id to pre-migration stores. The nullable column
+  // adds accounts.partner_id to pre-migration stores. the nullable column
   // accepts ALTER TABLE, and a re-run finds it and does nothing.
   const accountColumns = database
     .prepare("SELECT name FROM pragma_table_info('accounts')")
@@ -66,8 +63,8 @@ export const openStore = (
     );
   }
 
-  // Deletes own_domains rows whose account, user or profile target is gone.
-  // On a busy store the sweep is skipped so read-only opens still work.
+  // deletes own_domains rows whose account, user or profile target is gone.
+  // on a busy store the sweep is skipped so read-only opens still work.
   try {
     database.exec(
       'DELETE FROM own_domains WHERE ' +
@@ -87,7 +84,7 @@ export const openStore = (
     }
   }
 
-  // Foreign keys turn on only after the schema exists.
+  // foreign keys turn on only after the schema exists.
   database.exec('PRAGMA foreign_keys=ON');
 
   if (!inMemory) {
@@ -105,7 +102,7 @@ export const openStore = (
   return database;
 };
 
-// Writes a consistent online-backup snapshot. The snapshot holds all
+// writes a consistent online-backup snapshot. the snapshot holds all
 // business data, so it is locked to mode 600.
 export const snapshotStore = async (
   sourcePath: string,
@@ -156,7 +153,7 @@ export const runStoreTransaction = async <T>(
   }
 };
 
-// Opens the store, runs the read operation and closes it. A missing file
+// opens the store, runs the read operation and closes it. a missing file
 // returns null without creating the database.
 export const readStore = <T>(
   path: string,

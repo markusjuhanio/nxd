@@ -1,4 +1,4 @@
-// Assembles STORE_SCHEMA from per-table DDL. users must precede profiles
+// assembles STORE_SCHEMA from per-table DDL. users must precede profiles
 // because profiles references users.
 import { ACCOUNTS_SCHEMA } from './tables/accounts.ts';
 import { DEBUG_EXPIRIES_SCHEMA } from './tables/debug.ts';
