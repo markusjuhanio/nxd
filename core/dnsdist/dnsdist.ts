@@ -17,7 +17,7 @@ export const restartDnsdist = async (context: ServerContext): Promise<void> => {
   });
 };
 
-// The `install -m 640 -o root -g _dnsdist SRC DST` command shared by
+// the `install -m 640 -o root -g _dnsdist SRC DST` command shared by
 // dnsdist-owned files; no source cleanup — the certificate sync installs
 // from the ACME directory, which must stay.
 export const installDnsdistOwnedFile = async (
@@ -41,23 +41,23 @@ export const installDnsdistOwnedFile = async (
   );
 };
 
-// Weekly copy of the Caddy wildcard certificate into dnsdist's TLS directory
+// weekly copy of the Caddy wildcard certificate into dnsdist's TLS directory
 // plus a dnsdist restart: dnsdist reads its DoT certificate only at startup,
 // so the renewed pair must land in /etc/dnsdist/tls as root:_dnsdist first.
-// A failed child propagates ExecError.
+// a failed child propagates ExecError.
 export const syncDnsdistCertificate = async (
   context: ServerContext,
 ): Promise<void> => {
-  // The certificate path minus .crt gives the .crt/.key basename pair.
+  // the certificate path minus .crt gives the .crt/.key basename pair.
   const certificateBasePath = buildWildcardCertificatePath(context).slice(
     0,
     -'.crt'.length,
   );
   const destinationPath = context.dnsdistTlsDir;
 
-  // Verify the source pair before anything lands in /etc/dnsdist/tls: both
+  // verify the source pair before anything lands in /etc/dnsdist/tls: both
   // files must parse and the certificate's public key must match the key's.
-  // A bad pair plus the restart would take all DNS down, not just DoT.
+  // a bad pair plus the restart would take all DNS down, not just DoT.
   // allowFail keeps a corrupt file from surfacing as ExecError; the verify
   // failure is NxdError like the other checks.
   const quietRunOptions = {
@@ -127,7 +127,7 @@ export const syncDnsdistCertificate = async (
   });
   chmodSync(destinationPath, 0o750);
 
-  // Install sequentially: a .key failure leaves .crt copied and skips the restart.
+  // install sequentially: a .key failure leaves .crt copied and skips the restart.
   for (const extension of ['crt', 'key'] as const) {
     await installDnsdistOwnedFile(
       context,

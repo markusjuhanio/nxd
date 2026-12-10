@@ -10,7 +10,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
-// The certificate end date as text; '' on a missing or unparsable file.
+// the certificate end date as text; '' on a missing or unparsable file.
 // X509Certificate.validTo prints the same text openssl does.
 export const readCertificateEndDate = (certificatePath: string): string => {
   try {
@@ -26,8 +26,8 @@ export const parseCertificateEndDateSeconds = (endDateText: string): number => {
   return Number.isNaN(milliseconds) ? 0 : Math.floor(milliseconds / 1000);
 };
 
-// The Caddy wildcard certificate path: a literal `wildcard_.` prefix plus the
-// domain. An empty DOMAIN leaves the trailing dot.
+// the Caddy wildcard certificate path: a literal `wildcard_.` prefix plus the
+// domain. an empty DOMAIN leaves the trailing dot.
 export const buildWildcardCertificatePath = (
   context: ServerContext,
 ): string => {
@@ -40,7 +40,7 @@ export const buildWildcardCertificatePath = (
   );
 };
 
-// Days left on a certificate: '' end date → null, else the truncated
+// days left on a certificate: '' end date → null, else the truncated
 // day count.
 export const readCertificateDaysLeft = (
   certificatePath: string,

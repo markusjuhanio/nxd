@@ -1,3 +1,41 @@
+## [2026-12-10 13:01] [nxd] [main] core boring batch 16 — dnsdist service operations
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 16 covers `core/dnsdist/dnsdist.ts`, `core/dnsdist/certs.ts`, `core/dnsdist/debug.ts` and `core/dnsdist/limits.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-16-dnsdist-service-operations.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-16-dnsdist-service-operations.md) — owner pre-approved implementation; Complexity 3, plan review skipped per the Complexity 1-3 rule with the agent checklist run; `check-plan.sh` prints `plan ok`.
+- Use full-word names inside store callbacks and lowercase plain-English comments; the limit map stays a one-line `new Map(rows.map(...))` because it already reads clearer than a loop.
+- Strict TypeScript typing stays; no `any` drift and no command, install, store row, transaction, audit text, error kind or message, restart, or file-mode change.
+
+**Walkthrough Summary**:
+- `core/dnsdist/debug.ts` `writeStore` callback parameter `db` is now `database`; `deleteDebugRows`/`insertDebugRow` calls updated.
+- `core/dnsdist/limits.ts` `readStore` and `writeStore` callback parameters `db` are now `database`; `getAccountRow`/`getUserRow`/`deleteLimitRow`/`setLimitRow` calls updated. `readLimitMap` keeps its one-line map construction per the plan.
+- Plain-English comments lowercased across the four files, including sentence starts after periods and doc-comment verbs; identifiers, command names, file names, dnsdist/DoT/DoH terms, owner and group names, and technical names keep their real casing.
+- The roadmap completion-pass status now reads `B1-B16 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all four batch files — command output this session.
+- Verified: focused tests pass 19/19 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 16
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/dnsdist/{dnsdist,certs,debug,limits}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-16-dnsdist-service-operations.md
+
 ## [2026-12-10 12:58] [nxd] [main] core boring batch 15 — profiles and profile access
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 15 covers `core/profiles/lifecycle.ts`, `core/profiles/mobileconfig.ts`, `core/dnsdist/doh.ts` and `core/dnsdist/dot.ts`.

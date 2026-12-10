@@ -20,7 +20,7 @@ import {
 } from '../store/tables/debug.ts';
 import { requireUser } from '../users/users.ts';
 
-// Set or clear debug mode. Order: resolve the user, refuse the shared
+// set or clear debug mode. order: resolve the user, refuse the shared
 // public profiles, parse the minutes, write one store transaction, then
 // remove the RAM log on off. NxdError carries the reported failures; a
 // publish failure leaves the database committed and the audit line written.
@@ -33,7 +33,7 @@ export const setDebugMode = async (
   const userPair = requireUser(context, account, user);
   const userKeyText = userKey(userPair.acct, userPair.user);
 
-  // The public profiles are shared, and the public page promises
+  // the public profiles are shared, and the public page promises
   // looked-up names are not stored.
   if (userPair.acct === 'nxd' && userPair.user === 'public') {
     throw new NxdError(
@@ -53,21 +53,26 @@ export const setDebugMode = async (
   const expiresAt =
     parsedMinutes === 'off' ? null : nowSeconds + parsedMinutes * 60;
 
-  // One transaction removes the target user's rows and every expired row,
+  // one transaction removes the target user's rows and every expired row,
   // then appends the new expiry in sequence order.
   await writeStore(
     context,
-    (db) => {
-      deleteDebugRows(db, userPair.acct, userPair.user, nowSeconds);
+    (database) => {
+      deleteDebugRows(database, userPair.acct, userPair.user, nowSeconds);
       if (expiresAt !== null) {
-        insertDebugRow(db, userPair.acct, userPair.user, String(expiresAt));
+        insertDebugRow(
+          database,
+          userPair.acct,
+          userPair.user,
+          String(expiresAt),
+        );
       }
     },
     { audit: `debug-user ${userKeyText} ${minutesText}` },
   );
 
-  // Turning debug mode off deletes the RAM log. An rm failure throws.
-  // The log file name joins the pair with '-', the same name dnsdist writes.
+  // turning debug mode off deletes the RAM log. an rm failure throws.
+  // the log file name joins the pair with '-', the same name dnsdist writes.
   if (expiresAt === null) {
     const logPath = join(
       context.debugDir,
@@ -81,8 +86,8 @@ export const setDebugMode = async (
   return { expiresAt, user: userKeyText };
 };
 
-// Resolve the user without an existence check, then read the expiry from
-// debug_expiries. Returns the expiry and log path; off or expired throws
+// resolve the user without an existence check, then read the expiry from
+// debug_expiries. returns the expiry and log path; off or expired throws
 // not-found.
 export const getDebugState = (
   context: ServerContext,
@@ -95,7 +100,7 @@ export const getDebugState = (
     (context.dependencies.nowMilliseconds ?? Date.now()) / 1000,
   );
 
-  // When several rows exist for one user, the row with the highest sequence wins.
+  // when several rows exist for one user, the row with the highest sequence wins.
   const expiryByUserKey = new Map<string, number>();
   for (const debugRow of readStore(context.dataDb, listDebugRows) ?? []) {
     expiryByUserKey.set(
