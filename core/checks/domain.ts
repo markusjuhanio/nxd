@@ -1,7 +1,7 @@
 // core/checks/domain.ts — explains a profile's answer for a domain:
 // the users.cdb record and the blocklist.cdb decision (the same files
 // dnsdist reads), SafeSearch, and the live answer through Caddy/dnsdist
-// (DoT). An `answer` vs `reason` disagreement is a bug, not drift.
+// (DoT). an `answer` vs `reason` disagreement is a bug, not drift.
 import type { ListSourceHit } from '../lists/provenance.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
@@ -22,7 +22,7 @@ import { listSafesearchRows } from '../store/tables/safesearch.ts';
 import { readProfileRow } from '../users/users.ts';
 
 // the first 2 items joined with ", ", " (+N-2)" past that, "-" when
-// empty. Blank and whitespace-only items are skipped.
+// empty. blank and whitespace-only items are skipped.
 const formatFirstTwoItems = (items: string[]): string => {
   const kept = items.filter((item) => item.trim() !== '');
   if (kept.length === 0) {
@@ -78,7 +78,7 @@ export const getWhy = async (
 
   // the bundle's view: the profile's users.cdb record (own rules
   // already merged per profile) and the blocklist.cdb decision dnsdist
-  // will compute. A profile row with no record is drift — loud, never
+  // will compute. a profile row with no record is drift — loud, never
   // degraded to a guess.
   const userRecord = lookupUserRecord(
     openCurrentCdb(context, 'users.cdb'),
@@ -109,7 +109,7 @@ export const getWhy = async (
       : findListSourceHits(context, domain, decision.matchedCategories);
 
   // the live DoT answer with the profile's sni — in-process, so the
-  // sni never sits in a child's argv; one 3 s window. The last A
+  // sni never sits in a child's argv; one 3 s window. the last A
   // record is the pick (a CNAME tail reads as the resolved IP or '').
   const sni = row.sni;
   let liveAnswer: string;

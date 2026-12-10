@@ -1,3 +1,41 @@
+## [2026-12-10 13:16] [nxd] [main] core boring batch 18 — check collectors
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 18 covers `core/checks/check.ts`, `core/checks/details.ts`, `core/checks/domain.ts` and `core/checks/profile.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-18-check-collectors.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-18-check-collectors.md) — owner pre-approved implementation; Complexity 2, plan review skipped per the Complexity 1-3 rule with the agent checklist run; `check-plan.sh` prints `plan ok`.
+- Comment-only cleanup: lowercase the remaining capitalized plain-English comments; probes, store reads, check rows, and rendered output stay unchanged.
+- Strict TypeScript typing stays; no `any` drift and no probe, row, or message change.
+
+**Walkthrough Summary**:
+- Plain-English comments lowercased across `check.ts` and `domain.ts` — probe comments, the Bundle row drift note, and header prose; `details.ts` and `profile.ts` were already clean and untouched.
+- Technical names keep real casing: `MemAvailable`, `DoH`, `DoT`, `DNS`, `DNSSEC`, `SSD`, `CPU`, `MANIFEST`, `SafeSearch`, `Disk`.
+- Change review round 1 found 1 low — two missed spots (`check.ts` "Any drift", `domain.ts` "An `answer`"); both lowercased, no re-review needed for a comment-only low.
+- The roadmap completion-pass status now reads `B1-B18 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on the touched files — command output this session.
+- Verified: focused tests pass 59/59 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review 1 low finding, fixed in place — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 18
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/checks/{check,domain}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-18-check-collectors.md
+
 ## [2026-12-10 13:20] [nxd] [main] core boring batch 17 — rate and usage data
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 17 covers `core/dnsdist/ratelimit.ts`, `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts` and `core/system/status-stats.ts`.

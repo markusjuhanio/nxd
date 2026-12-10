@@ -1,6 +1,6 @@
 // core/checks/check.ts — getCheck collects the health-overview data:
 // services, certs, DoH/DoT/DNS/DNSSEC probes, the 24 h network numbers,
-// machine gauges, status files and the warn list. The command renders
+// machine gauges, status files and the warn list. the command renders
 // the report verbatim; a stale/missing updates snapshot is refreshed first.
 import { existsSync } from 'node:fs';
 import { hostname } from 'node:os';
@@ -165,7 +165,7 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
     warnings.push('services');
   }
 
-  // days left on the main cert and the DoT cert next to it. A missing
+  // days left on the main cert and the DoT cert next to it. a missing
   // or unparsable end date reads as epoch 0, so mainDays stays a
   // number (a huge negative) instead of null.
   const mainCertificateEnd = readCertificateEndDate(mainCertificatePath);
@@ -197,7 +197,7 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
   const { active, peers } = await readWireGuardPeerCounts(context);
 
   // the kernel window once: dropped connections, DoT accepts, the
-  // services' outbound blocks. A dead journalctl tolerates to zeros.
+  // services' outbound blocks. a dead journalctl tolerates to zeros.
   const { kernel, start } = await readCheckWindow(context, nowMilliseconds);
 
   const dropped = filterDroppedFirewallLines(kernel).length;
@@ -239,7 +239,7 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
   const dotConns = dotLines.length;
   const dotIps = new Set(extractDotSourceIps(dotLines)).size;
 
-  // memory: MemAvailable plus the meminfo used/total. A missing
+  // memory: MemAvailable plus the meminfo used/total. a missing
   // MemAvailable reads as null — `null < 200` would be true, so the
   // guard is explicit.
   const memoryInfo = readMemoryInfo();
@@ -269,7 +269,7 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
     warnings.push('temp');
   }
 
-  // SSD health. The attributes stay raw strings: a numeric compare
+  // SSD health. the attributes stay raw strings: a numeric compare
   // treats a non-integer as no-match instead of coercing it, and empty
   // does not default to 0 — so the compares use parseIntegerAttribute.
   const smartctlStatus = parseSmartctlOutput(await readSmartctlOutput(context));
@@ -471,7 +471,7 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
   }
 
   // the Bundle row's data: the version dnsdist reports it loaded vs
-  // the on-disk `current` MANIFEST. Any drift — missing, behind or
+  // the on-disk `current` MANIFEST. any drift — missing, behind or
   // ahead — means dnsdist is not running the bundle on disk.
   const loadedText = (readIfExists(context.dnsdistBundleVersion) ?? '').trim();
   const bundle = {
@@ -490,7 +490,7 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
   }
 
   // the Resolver row's data: dnsdist's maintenance() dumps
-  // getServers() as name=up|down lines. A missing or empty file, or
+  // getServers() as name=up|down lines. a missing or empty file, or
   // any unrecognized line, reads as null (the row shows 'unknown', no
   // warn). unbound down means traffic sits on the fallback path, and
   // dns4eu down means failover would fail — both warn.
@@ -544,7 +544,7 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
   }
 
   // the DoH USAGE row's data: dnsdist dumps per-minute query buckets
-  // and the last hit. A bucket counts when its minute overlaps the
+  // and the last hit. a bucket counts when its minute overlaps the
   // window start; a missing file reads as 0/never.
   const { buckets: dohBuckets, lastTimestamp: dohLastTimestamp } = parseDohDump(
     readIfExists(context.dnsdistDoh) ?? '',
