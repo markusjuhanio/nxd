@@ -1,15 +1,15 @@
-// Shared output formatting helpers.
-// This file must not import node: modules.
+// shared output formatting helpers.
+// this file must not import node: modules.
 
 import { buildDohUrl, buildMobileconfigUrl } from './doh.ts';
 
-// Adds comma separators to digit groups, even when they appear inside other text.
+// adds comma separators to digit groups, even when they appear inside other text.
 export const formatThousands = (value: number | string): string => {
   return String(value).replace(/(?<=\d)(?=(\d{3})+(?!\d))/g, ',');
 };
 
-// Formats large numbers in thousands with one decimal and a k suffix.
-// Values below 1000 are whole numbers, and non-finite input becomes 0.
+// formats large numbers in thousands with one decimal and a k suffix.
+// values below 1000 are whole numbers, and non-finite input becomes 0.
 export const formatShortNumber = (value: number): string => {
   if (!Number.isFinite(value)) {
     return '0';
@@ -20,7 +20,7 @@ export const formatShortNumber = (value: number): string => {
   return String(Math.trunc(value));
 };
 
-// Rounds to fixed decimals. Exact half values round to the nearest even digit.
+// rounds to fixed decimals. exact half values round to the nearest even digit.
 export const formatFixedDecimals = (value: number, digits: number): string => {
   const scale = 10 ** digits;
   const scaled = Math.abs(value) * scale;
@@ -41,12 +41,12 @@ export const pluralForm = (
   return count === 1 ? singular : plural;
 };
 
-// Formats a query-rate limit. A missing limit is "none"; zero is a real limit.
+// formats a query-rate limit. a missing limit is "none"; zero is a real limit.
 export const formatQpsLimit = (limit: string | undefined): string => {
   return limit === undefined ? 'none' : `${limit} qps`;
 };
 
-// Formats a duration compactly as seconds, minutes, hours or days.
+// formats a duration compactly as seconds, minutes, hours or days.
 export const formatAge = (seconds: number): string => {
   const wholeSeconds = Math.trunc(seconds);
   if (wholeSeconds < 60) {
@@ -61,7 +61,7 @@ export const formatAge = (seconds: number): string => {
   return `${Math.trunc(wholeSeconds / 86400)}d`;
 };
 
-// Pads to a minimum width without cutting longer values.
+// pads to a minimum width without cutting longer values.
 export const padLeft = (value: string | number, width: number): string => {
   return String(value).padStart(width, ' ');
 };
@@ -70,7 +70,7 @@ export const padRight = (value: string | number, width: number): string => {
   return String(value).padEnd(width, ' ');
 };
 
-// Shared empty-value rendering for check and scan output. `stringOrDash` also
+// shared empty-value rendering for check and scan output. `stringOrDash` also
 // treats an empty string as missing.
 export const numberOrDash = (value: null | number, prefix = ''): string => {
   return value === null ? '-' : `${prefix}${value}`;
@@ -87,7 +87,7 @@ export const joinOrDash = (items: string[], separator: string): string => {
   return items.length === 0 ? '-' : items.join(separator);
 };
 
-// Date and time helpers use the system's local time zone.
+// date and time helpers use the system's local time zone.
 const padTwoDigits = (value: number): string => {
   return String(value).padStart(2, '0');
 };
@@ -107,7 +107,7 @@ export const formatLocalDateTime = (milliseconds: number): string => {
   return `${formatLocalDate(milliseconds)} ${formatLocalTime(milliseconds)}:${padTwoDigits(date.getSeconds())}`;
 };
 
-// Returns the local date exactly N 24-hour periods before the given instant.
+// returns the local date exactly N 24-hour periods before the given instant.
 export const formatDateDaysAgo = (
   days: number,
   nowMilliseconds: number,
@@ -115,7 +115,7 @@ export const formatDateDaysAgo = (
   return formatLocalDate(nowMilliseconds - days * 86400000);
 };
 
-// Formats local time in ISO 8601 form with seconds and numeric zone offset.
+// formats local time in ISO 8601 form with seconds and numeric zone offset.
 export const formatLocalIsoDateTime = (milliseconds: number): string => {
   const date = new Date(milliseconds);
   const offsetMinutes = -date.getTimezoneOffset();
@@ -126,14 +126,14 @@ export const formatLocalIsoDateTime = (milliseconds: number): string => {
   return `${formatLocalDate(milliseconds)}T${formatLocalTime(milliseconds)}:${padTwoDigits(date.getSeconds())}${sign}${offsetHours}:${offsetMinutesPart}`;
 };
 
-// Parses the number at the start of a text field, or 0 when none starts it.
+// parses the number at the start of a text field, or 0 when none starts it.
 export const parseLeadingNumber = (text: string): number => {
   const match =
     /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(text);
   return match ? Number(match[1]) : 0;
 };
 
-// Compares key strings in plain character order.
+// compares key strings in plain character order.
 export const compareStrings = (left: string, right: string): number => {
   if (left < right) {
     return -1;
@@ -144,7 +144,7 @@ export const compareStrings = (left: string, right: string): number => {
   return 0;
 };
 
-// These key shapes are shared by CDB records, dnsdist counters, statistics
+// these key shapes are shared by CDB records, dnsdist counters, statistics
 // files and command output.
 export const userKey = (account: string, user: string): string => {
   return `${account}/${user}`;
@@ -158,7 +158,7 @@ export const profileKey = (
   return `${account}/${user}/${profile}`;
 };
 
-// Sorts rows by number, largest first; ties use reverse text order.
+// sorts rows by number, largest first; ties use reverse text order.
 export const sortByNumberDescending = (
   rows: { line: string; num: number }[],
 ): void => {
@@ -177,7 +177,7 @@ export const sortByNumberDescending = (
   });
 };
 
-// Counts repeated values, highest count first; ties use reverse text order.
+// counts repeated values, highest count first; ties use reverse text order.
 export const countAndSortValues = (
   values: string[],
 ): { count: number; value: string }[] => {
@@ -198,7 +198,7 @@ export const countAndSortValues = (
   return rows.map((row) => ({ count: row.count, value: row.value }));
 };
 
-// Splits command output into lines; one trailing newline does not add an empty line.
+// splits command output into lines; one trailing newline does not add an empty line.
 export const splitOutputLines = (text: string): string[] => {
   const lines = text.split('\n');
   if (lines.at(-1) === '') {
@@ -207,7 +207,7 @@ export const splitOutputLines = (text: string): string[] => {
   return lines;
 };
 
-// Splits a whitespace-separated line. The last field keeps the rest of the line.
+// splits a whitespace-separated line. the last field keeps the rest of the line.
 export const splitFields = (line: string, fieldCount: number): string[] => {
   const trimmed = line.trim();
   const parts = trimmed === '' ? [] : trimmed.split(/\s+/);
@@ -216,15 +216,19 @@ export const splitFields = (line: string, fieldCount: number): string[] => {
   for (let index = 0; index < fieldCount; index++) {
     if (index === fieldCount - 1) {
       fields.push(parts.slice(index).join(' '));
+      continue;
+    }
+    if (index < parts.length) {
+      fields.push(parts[index]);
     } else {
-      fields.push(index < parts.length ? parts[index] : '');
+      fields.push('');
     }
   }
 
   return fields;
 };
 
-// Output lines after a profile is added. `add-user` prints only the first
+// output lines after a profile is added. `add-user` prints only the first
 // three so the DoH, DoT and download URLs stay hidden.
 export const addedProfileLines = (profileInfo: {
   acct: string;
@@ -246,7 +250,7 @@ export const addedProfileLines = (profileInfo: {
   ];
 };
 
-// Output lines after a profile is rendered again.
+// output lines after a profile is rendered again.
 export const updatedProfileLines = (
   profileName: string,
   certificateEndDate: string,
@@ -257,12 +261,12 @@ export const updatedProfileLines = (
   ];
 };
 
-// Output line for a user's per-profile query-rate limit.
+// output line for a user's per-profile query-rate limit.
 export const limitLine = (userName: string, qpsLimit: string): string => {
   return `limit for ${userName}: ${qpsLimit} qps per profile`;
 };
 
-// Formats the start of a 24-hour reporting window.
+// formats the start of a 24-hour reporting window.
 export const windowLabel = (
   sinceSeconds: number,
   nowSeconds: number,
@@ -272,7 +276,7 @@ export const windowLabel = (
     : '24h';
 };
 
-// Builds the Lists row shared by check-all and check-details.
+// builds the Lists row shared by check-all and check-details.
 export const listsRowText = (
   lists: {
     ageSec: number | null;
@@ -287,28 +291,32 @@ export const listsRowText = (
     return 'unknown';
   }
 
-  const age =
-    lists.ageSec === null
-      ? 'unknown'
-      : `${Math.trunc(lists.ageSec / 3600)}h ago`;
-  const domains =
-    lists.domains === null
-      ? ''
-      : `${formatFixedDecimals(lists.domains / 1000000, 1)}M domains · `;
+  let age = 'unknown';
+  if (lists.ageSec !== null) {
+    age = `${Math.trunc(lists.ageSec / 3600)}h ago`;
+  }
 
-  return (
-    `${age} · ${domains}fetch ${lists.ok}/${lists.total}` +
-    (lists.failed > 0 ? ` · ${lists.failed} failed` : '') +
-    (lists.stale > 0 ? ` · ${lists.stale} stale` : '')
-  );
+  let domains = '';
+  if (lists.domains !== null) {
+    domains = `${formatFixedDecimals(lists.domains / 1000000, 1)}M domains · `;
+  }
+
+  let row = `${age} · ${domains}fetch ${lists.ok}/${lists.total}`;
+  if (lists.failed > 0) {
+    row += ` · ${lists.failed} failed`;
+  }
+  if (lists.stale > 0) {
+    row += ` · ${lists.stale} stale`;
+  }
+  return row;
 };
 
-// Formats a bundle-publish result for the `bundle: …` line.
+// formats a bundle-publish result for the `bundle: …` line.
 export const formatBundleStatus = (status: string, version: number): string => {
   return status === 'unchanged' ? 'unchanged' : `v${version}`;
 };
 
-// Builds the blocklist summary line, including counters for damaged input.
+// builds the blocklist summary line, including counters for damaged input.
 export const blocklistSummary = (stats: {
   files: number;
   missing: number;

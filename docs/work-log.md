@@ -1,3 +1,50 @@
+## [2026-12-10 00:01] [nxd] [main] core boring batch 4 — pure shared helpers
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 4 covers `core/pure/validate.ts`, `core/pure/format.ts` and `core/pure/doh.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-4-pure-shared-helpers.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-4-pure-shared-helpers.md) — owner pre-approved implementation; Complexity 3 means no independent plan review; `check-plan.sh` prints `plan ok`.
+- Build one user-visible row in plain steps, make field and regex-rule construction explicit, and lowercase plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no validation, parsing, number, date, URL, output, export, or format change.
+
+**Walkthrough Summary**:
+- `listsRowText` now builds the row in straight steps: age, domain count, base row, failed count, stale count.
+- `splitFields` now uses an explicit last-field branch and a plain present/missing branch; the returned arrays are unchanged.
+- `parseOwnDomain` now builds its exact or regex pattern in a named local before the returned object; the pattern text is unchanged.
+- 57 plain-English comments were lowercased across the three files; identifiers, output labels, and technical names keep their real casing.
+- Exact numeric, regex, Unicode, DNS, date, URL, validation, and output semantics stay untouched.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: the existing pure-helper tests pin `splitFields` arrays and `listsRowText` output — `tests/core/pure/format.test.ts` read this session.
+- Verified: `node --check` clean on all three batch files — command output this session.
+- Verified: focused tests pass 31/31 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 4
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/pure/{validate,format,doh}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-4-pure-shared-helpers.md
+**Git Context**: `2c49ef1` refactor process and file primitives (head before this batch)
+**Cycle**: Started 2026-12-10 00:01; Finished -; Plan rounds 0 (Complexity 3, plan review skipped); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 23:30] [nxd] [main] core boring batch 3 — process and file primitives
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 3 covers `core/runtime/exec.ts`, `core/runtime/exec-pipe.ts`, `core/runtime/exec-stream.ts` and `core/runtime/fsx.ts`.
