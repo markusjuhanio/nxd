@@ -1,6 +1,6 @@
 // core/store/tables/users.ts — the users + profiles tables: their
-// CREATE text, row types and read/write helpers. They stay in one
-// file — the profiles FK references users. Every lookup keys on the
+// CREATE text, row types and read/write helpers. they stay in one
+// file — the profiles FK references users. every lookup keys on the
 // (acct, user) pair — a bare user name can exist under several
 // accounts.
 import type { DatabaseSync } from 'node:sqlite';
@@ -67,39 +67,38 @@ const parseProfileRow = (rawRow: Record<string, unknown>): ProfileRow => {
 const PROFILE_SELECT =
   'SELECT acct, user, profile, dl, sni, stats_off, threatlog_off FROM profiles';
 
-export const listUserRows = (db: DatabaseSync): UserRow[] => {
-  return db
+export const listUserRows = (database: DatabaseSync): UserRow[] => {
+  return database
     .prepare('SELECT acct, user FROM users ORDER BY acct, user')
     .all()
     .map(parseUserRow);
 };
 
 export const getUserRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   acct: string,
   user: string,
 ): UserRow | null => {
-  const result = db
+  const result = database
     .prepare('SELECT acct, user FROM users WHERE acct = ? AND user = ?')
     .get(acct, user);
   return result === undefined ? null : parseUserRow(result);
 };
 
-export const insertUserRow = (db: DatabaseSync, row: UserRow): void => {
-  db.prepare('INSERT INTO users (acct, user) VALUES (?, ?)').run(
-    row.acct,
-    row.user,
-  );
+export const insertUserRow = (database: DatabaseSync, row: UserRow): void => {
+  database
+    .prepare('INSERT INTO users (acct, user) VALUES (?, ?)')
+    .run(row.acct, row.user);
 };
 
-// Deletes the users row only when its last profile is already gone —
+// deletes the users row only when its last profile is already gone —
 // the users table is derived state, never left profile-less.
 export const deleteProfilelessUserRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   acct: string,
   user: string,
 ): number => {
-  const result = db
+  const result = database
     .prepare(
       'DELETE FROM users WHERE acct = ? AND user = ? AND NOT EXISTS ' +
         '(SELECT 1 FROM profiles WHERE profiles.acct = users.acct ' +
@@ -110,21 +109,21 @@ export const deleteProfilelessUserRow = (
 };
 
 export const getProfileRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   acct: string,
   user: string,
   profile: string,
 ): ProfileRow | null => {
-  const result = db
+  const result = database
     .prepare(`${PROFILE_SELECT} WHERE acct = ? AND user = ? AND profile = ?`)
     .get(acct, user, profile);
   return result === undefined ? null : parseProfileRow(result);
 };
 
-// All profile rows in seq order, or one user's when acct+user are
+// all profile rows in seq order, or one user's when acct+user are
 // given, or one account's when only acct is given.
 export const listProfileRows = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   acct?: string,
   user?: string,
 ): ProfileRow[] => {
@@ -138,44 +137,55 @@ export const listProfileRows = (
     conditions.push('user = ?');
     parameters.push(user);
   }
-  const whereClause =
-    conditions.length === 0 ? '' : ` WHERE ${conditions.join(' AND ')}`;
-  const statement = db.prepare(`${PROFILE_SELECT}${whereClause} ORDER BY seq`);
+  let whereClause = '';
+  if (conditions.length > 0) {
+    whereClause = ` WHERE ${conditions.join(' AND ')}`;
+  }
+  const statement = database.prepare(
+    `${PROFILE_SELECT}${whereClause} ORDER BY seq`,
+  );
   return statement.all(...parameters).map(parseProfileRow);
 };
 
-export const insertProfileRow = (db: DatabaseSync, row: ProfileRow): void => {
-  db.prepare(
-    'INSERT INTO profiles (acct, user, profile, dl, sni, stats_off, threatlog_off) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
-  ).run(
-    row.acct,
-    row.user,
-    row.profile,
-    row.dl,
-    row.sni,
-    row.statsOff ? 1 : 0,
-    row.threatlogOff ? 1 : 0,
-  );
+export const insertProfileRow = (
+  database: DatabaseSync,
+  row: ProfileRow,
+): void => {
+  database
+    .prepare(
+      'INSERT INTO profiles (acct, user, profile, dl, sni, stats_off, threatlog_off) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?)',
+    )
+    .run(
+      row.acct,
+      row.user,
+      row.profile,
+      row.dl,
+      row.sni,
+      row.statsOff ? 1 : 0,
+      row.threatlogOff ? 1 : 0,
+    );
 };
 
 export const deleteProfileRows = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   acct: string,
   user: string,
   profile: string,
 ): number => {
-  const result = db
+  const result = database
     .prepare('DELETE FROM profiles WHERE acct = ? AND user = ? AND profile = ?')
     .run(acct, user, profile);
   return Number(result.changes);
 };
 
-// Single-field rotate (dl/sni): the UPDATE runs only while the stored
+const PROFILE_CREDENTIAL_FIELDS: readonly string[] = ['dl', 'sni'];
+
+// single-field rotate (dl/sni): the UPDATE runs only while the stored
 // secret still equals expected. 0 changes means the row is gone or the
 // secret already rotated; the caller checks which one happened.
 export const updateProfileCredentialField = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   acct: string,
   user: string,
   profile: string,
@@ -183,12 +193,12 @@ export const updateProfileCredentialField = (
   expected: string,
   value: string,
 ): number => {
-  // The field name goes into the SQL string, so the runtime check
+  // the field name goes into the SQL string, so the runtime check
   // stays: JavaScript callers bypass the 'dl' | 'sni' union type.
-  if (!['dl', 'sni'].includes(field)) {
+  if (!PROFILE_CREDENTIAL_FIELDS.includes(field)) {
     throw new NxdError('invalid', `unknown profile field: ${field}`);
   }
-  const result = db
+  const result = database
     .prepare(
       `UPDATE profiles SET ${field} = ? WHERE acct = ? AND user = ? ` +
         `AND profile = ? AND ${field} = ?`,
@@ -200,24 +210,24 @@ export const updateProfileCredentialField = (
 // stats_off on every profile row of the user — 'on' clears the flag,
 // 'off' sets it.
 export const setProfileStatsOff = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   acct: string,
   user: string,
   statsOff: boolean,
 ): number => {
-  const result = db
+  const result = database
     .prepare('UPDATE profiles SET stats_off = ? WHERE acct = ? AND user = ?')
     .run(statsOff ? 1 : 0, acct, user);
   return Number(result.changes);
 };
 
 export const setProfileThreatlogOff = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   acct: string,
   user: string,
   threatlogOff: boolean,
 ): number => {
-  const result = db
+  const result = database
     .prepare(
       'UPDATE profiles SET threatlog_off = ? WHERE acct = ? AND user = ?',
     )

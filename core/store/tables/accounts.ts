@@ -1,6 +1,6 @@
 // core/store/tables/accounts.ts — the accounts table: its CREATE
 // text, the AccountRow type and every helper that reads or writes it.
-// Quota values stay exact text so '08' keeps its leading zero.
+// quota values stay exact text so '08' keeps its leading zero.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { requireText } from '../guards.ts';
@@ -36,8 +36,8 @@ const parseAccountRow = (rawRow: Record<string, unknown>): AccountRow => {
   };
 };
 
-export const listAccountRows = (db: DatabaseSync): AccountRow[] => {
-  return db
+export const listAccountRows = (database: DatabaseSync): AccountRow[] => {
+  return database
     .prepare(
       'SELECT id, contact, max_users, max_profiles, partner_id ' +
         'FROM accounts ORDER BY seq',
@@ -47,10 +47,10 @@ export const listAccountRows = (db: DatabaseSync): AccountRow[] => {
 };
 
 export const getAccountRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   id: string,
 ): AccountRow | null => {
-  const result = db
+  const result = database
     .prepare(
       'SELECT id, contact, max_users, max_profiles, partner_id ' +
         'FROM accounts WHERE id = ?',
@@ -59,38 +59,43 @@ export const getAccountRow = (
   return result === undefined ? null : parseAccountRow(result);
 };
 
-export const insertAccountRow = (db: DatabaseSync, row: AccountRow): void => {
-  db.prepare(
-    'INSERT INTO accounts (id, contact, max_users, max_profiles, partner_id) ' +
-      'VALUES (?, ?, ?, ?, ?)',
-  ).run(row.id, row.contact, row.maxUsers, row.maxProfiles, row.partnerId);
+export const insertAccountRow = (
+  database: DatabaseSync,
+  row: AccountRow,
+): void => {
+  database
+    .prepare(
+      'INSERT INTO accounts (id, contact, max_users, max_profiles, partner_id) ' +
+        'VALUES (?, ?, ?, ?, ?)',
+    )
+    .run(row.id, row.contact, row.maxUsers, row.maxProfiles, row.partnerId);
 };
 
-// The UPDATE helpers below return the affected row count so the caller
+// the UPDATE helpers below return the affected row count so the caller
 // can detect an account deleted between its pre-check and BEGIN IMMEDIATE.
 export const setAccountQuotaRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   id: string,
   maxUsers: string,
   maxProfiles: string,
 ): number => {
-  const result = db
+  const result = database
     .prepare('UPDATE accounts SET max_users = ?, max_profiles = ? WHERE id = ?')
     .run(maxUsers, maxProfiles, id);
   return Number(result.changes);
 };
 
 export const setAccountPartnerRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   id: string,
   partnerId: string | null,
 ): number => {
-  const result = db
+  const result = database
     .prepare('UPDATE accounts SET partner_id = ? WHERE id = ?')
     .run(partnerId, id);
   return Number(result.changes);
 };
 
-export const deleteAccountRow = (db: DatabaseSync, id: string): void => {
-  db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
+export const deleteAccountRow = (database: DatabaseSync, id: string): void => {
+  database.prepare('DELETE FROM accounts WHERE id = ?').run(id);
 };

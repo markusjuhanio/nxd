@@ -1,3 +1,50 @@
+## [2026-12-10 06:25] [nxd] [main] core boring batch 7 — store identity tables
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 7 covers `core/store/tables/accounts.ts`, `core/store/tables/users.ts` and `core/store/tables/partners.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-7-store-identity-tables.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-7-store-identity-tables.md) — owner pre-approved implementation; Complexity 2 means no independent plan review; `check-plan.sh` prints `plan ok`.
+- Rename internal database parameters to full words, make profile filtering and credential validation more explicit, and lowercase plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no SQL, schema, row, error, output, export, path, or format change.
+
+**Walkthrough Summary**:
+- Internal `db` parameters now use the full word `database` in all three table files.
+- `listProfileRows` builds its SQL filter with a default value and one plain `if` step.
+- `updateProfileCredentialField` keeps its runtime guard through one small accepted-field constant; direct comparisons cannot pass strict TypeScript because the parameter is already typed as the union.
+- 9 plain-English comments were lowercased across the three files; SQL terms, filenames, identifiers, and technical names keep their real casing.
+- Exact SQL text, parameter order, row order, exported names, and error text stay untouched.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: the existing SQLite tests cover account, user, profile, partner, stats, and credential-row behavior — `tests/core/store/db.test.ts` read this session.
+- Verified: `node --check` clean on all three batch files — command output this session.
+- Verified: focused tests pass 19/19 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 2 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 7
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/store/tables/{accounts,users,partners}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-7-store-identity-tables.md
+**Git Context**: `2eebfaa` clarify store publish flow (head before this batch)
+**Cycle**: Started 2026-12-10 06:25; Finished -; Plan rounds 0 (Complexity 2, plan review skipped); Change rounds 2; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-10 06:07] [nxd] [main] core boring batch 6 — store publish path
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 6 covers `core/store/publish.ts`, `core/store/tables/lists.ts` and `core/store/tables/safesearch.ts`.

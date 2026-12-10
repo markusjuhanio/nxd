@@ -1,6 +1,6 @@
 // core/store/tables/partners.ts — the partners table: its CREATE
 // text, the PartnerRow type and every helper that reads or writes it.
-// A partner is an IT company that can own several customer accounts;
+// a partner is an IT company that can own several customer accounts;
 // accounts.partner_id links them (NULL = a direct account).
 import type { DatabaseSync } from 'node:sqlite';
 
@@ -28,31 +28,32 @@ const parsePartnerRow = (rawRow: Record<string, unknown>): PartnerRow => {
   };
 };
 
-export const listPartnerRows = (db: DatabaseSync): PartnerRow[] => {
-  return db
+export const listPartnerRows = (database: DatabaseSync): PartnerRow[] => {
+  return database
     .prepare('SELECT id, name, contact FROM partners ORDER BY id')
     .all()
     .map(parsePartnerRow);
 };
 
 export const getPartnerRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   id: string,
 ): PartnerRow | null => {
-  const result = db
+  const result = database
     .prepare('SELECT id, name, contact FROM partners WHERE id = ?')
     .get(id);
   return result === undefined ? null : parsePartnerRow(result);
 };
 
-export const insertPartnerRow = (db: DatabaseSync, row: PartnerRow): void => {
-  db.prepare('INSERT INTO partners (id, name, contact) VALUES (?, ?, ?)').run(
-    row.id,
-    row.name,
-    row.contact,
-  );
+export const insertPartnerRow = (
+  database: DatabaseSync,
+  row: PartnerRow,
+): void => {
+  database
+    .prepare('INSERT INTO partners (id, name, contact) VALUES (?, ?, ?)')
+    .run(row.id, row.name, row.contact);
 };
 
-export const deletePartnerRow = (db: DatabaseSync, id: string): void => {
-  db.prepare('DELETE FROM partners WHERE id = ?').run(id);
+export const deletePartnerRow = (database: DatabaseSync, id: string): void => {
+  database.prepare('DELETE FROM partners WHERE id = ?').run(id);
 };
