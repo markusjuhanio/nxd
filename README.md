@@ -17,7 +17,7 @@ nxd serves DNS to a household today and is designed as the foundation of a comme
 
 - The DNS service started as a plain Pi-hole install on the home network — no Caddy, dnsdist or unbound — and ran there for a few years.
 - In fall 2026 it was extended for use outside the home: first a Tailscale VPN into the home LAN, then DoH/DoT access through Caddy, dnsdist, Pi-hole and unbound.
-- The automation was first written in bash with Claude, then ported to TypeScript with Devin. The core infrastructure is AI-driven; the planned API and clients will be written more by hand.
+- The automation was first written in bash with Claude, then ported to TypeScript with Devin, and is now developed with Antigravity. The core infrastructure is AI-driven; the planned API and clients will be written more by hand.
 - Pi-hole was removed for scalability: its rules live in `gravity.db`, a mutable database every node would have to copy and keep in sync, and its ECS client mapping caps the user count. The versioned CDB bundle replaces it — one control plane builds read-only files that any number of dnsdist nodes can serve.
 
 ## Architecture
