@@ -1,4 +1,42 @@
-## [2026-12-10 12:52] [nxd] [main] core boring batch 12 — network update jobs
+## [2026-12-10 12:50] [nxd] [main] core boring batch 13 — accounts and partners
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 13 covers `core/accounts/accounts.ts`, `core/accounts/lifecycle.ts`, `core/partners/partners.ts` and `core/partners/lifecycle.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-13-accounts-partners.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-13-accounts-partners.md) — owner pre-approved implementation; Complexity 3, plan review skipped per the Complexity 1-3 rule with the agent checklist run; `check-plan.sh` prints `plan ok`.
+- Use full-word database names inside store callbacks, build the delete-account user suffix with a plain joined string, and lowercase plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no validation rule, store row, transaction, audit text, error kind or message, summary field, or ordering change.
+
+**Walkthrough Summary**:
+- Every `readStore`/`writeStore` callback parameter named `db` is now `database` across the four files, with the row calls inside updated to match.
+- `deleteAccount`'s conflict message now builds the user suffix with `users.join(' ') + ' '` instead of mapping each name to a trailing-space string; the message text is byte-identical because the branch only runs when users exist.
+- Plain-English comments were lowercased, including sentence starts after periods and doc-comment verbs like `Adds`/`Sets`/`Deletes`/`Data`; identifiers and technical names keep their real casing.
+- The roadmap completion-pass status now reads `B1-B13 and B14 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all four batch files — command output this session.
+- Verified: focused tests pass 21/21 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 13
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/accounts/{accounts,lifecycle}.ts, core/partners/{partners,lifecycle}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-13-accounts-partners.md
+
+## [2026-12-10 12:47] [nxd] [main] core boring batch 12 — network update jobs
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 12 covers `core/lists/fetch.ts`, `core/dnsdist/safesearch.ts`, `core/system/safesearch.ts` and `core/system/dyndns.ts`.
 

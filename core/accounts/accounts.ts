@@ -23,7 +23,9 @@ export const readAccountRow = (
   ctx: ServerContext,
   id: string,
 ): AccountRow | null => {
-  return readStore(ctx.dataDb, (db) => getAccountRow(db, id)) ?? null;
+  return (
+    readStore(ctx.dataDb, (database) => getAccountRow(database, id)) ?? null
+  );
 };
 
 // ---------- typed read functions ----------
@@ -39,7 +41,7 @@ export interface AccountSummary {
   userCount: number;
 }
 
-// Counts one account's profile rows: every row counts as a profile
+// counts one account's profile rows: every row counts as a profile
 // (even a row without a user), users counts the distinct user names.
 export const countProfilesAndUsers = (
   rows: readonly ProfileRow[],
@@ -59,8 +61,8 @@ export const countProfilesAndUsers = (
   return { profiles, users: users.size };
 };
 
-// Data for show-accounts: one summary per account row, in store order.
-// Quota and contact fields pass through unchanged.
+// data for show-accounts: one summary per account row, in store order.
+// quota and contact fields pass through unchanged.
 export const listAccounts = (ctx: ServerContext): AccountSummary[] => {
   const limits = readLimitMap(ctx);
   const profiles = readProfiles(ctx);
@@ -89,8 +91,8 @@ export interface AccountDetails extends AccountSummary {
   }[];
 }
 
-// Data for show-account: the account summary plus one row per
-// profile row of the account, in store order. Throws 'invalid' for a
+// data for show-account: the account summary plus one row per
+// profile row of the account, in store order. throws 'invalid' for a
 // bad id shape and 'not-found' for an unknown account.
 export const getAccount = (
   ctx: ServerContext,

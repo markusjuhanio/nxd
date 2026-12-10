@@ -1,8 +1,8 @@
 // core/accounts/lifecycle.ts — the account write side on the SQLite
 // store: add account (row + shared 150 qps limit in one transaction),
 // set user/profile quotas, assign the partner, delete account (row + limit +
-// own-domain rows). Every write goes through writeStore: BEGIN
-// IMMEDIATE → audit → scoped publish. Typed: data out, NxdError /
+// own-domain rows). every write goes through writeStore: BEGIN
+// IMMEDIATE → audit → scoped publish. typed: data out, NxdError /
 // ExecError on failure, no io, no prompts, no exit codes.
 import { randomBytes } from 'node:crypto';
 
@@ -40,9 +40,9 @@ export interface AddAccountResult {
   id: string;
 }
 
-// Adds an account: the row and the shared 150 qps limit commit in one
+// adds an account: the row and the shared 150 qps limit commit in one
 // transaction. onCreated fires after the commit, when the account
-// exists. The contact email may repeat only between accounts of the
+// exists. the contact email may repeat only between accounts of the
 // same partner — a direct account (partnerId null) shares with
 // nobody.
 export const addAccount = async (
@@ -86,14 +86,14 @@ export const addAccount = async (
   // add cannot slip in between them and the insert
   await writeStore(
     ctx,
-    (db) => {
-      if (getAccountRow(db, id) !== null) {
+    (database) => {
+      if (getAccountRow(database, id) !== null) {
         throw new NxdError('conflict', `account already exists: ${id}`);
       }
-      if (partnerId !== null && getPartnerRow(db, partnerId) === null) {
+      if (partnerId !== null && getPartnerRow(database, partnerId) === null) {
         throw new NxdError('not-found', `unknown partner: ${partnerId}`);
       }
-      const sameContact = listAccountRows(db).filter(
+      const sameContact = listAccountRows(database).filter(
         (accountRow) => accountRow.contact === contact,
       );
       let contactTaken: boolean;
@@ -108,14 +108,14 @@ export const addAccount = async (
         throw new NxdError('conflict', 'contact already has an account');
       }
 
-      insertAccountRow(db, {
+      insertAccountRow(database, {
         contact,
         id,
         maxProfiles: '20',
         maxUsers: '5',
         partnerId,
       });
-      setLimitRow(db, { acct: id, scope: 'account', user: '' }, '150');
+      setLimitRow(database, { acct: id, scope: 'account', user: '' }, '150');
     },
     { audit: `add-account ${id}` },
   );
@@ -124,7 +124,7 @@ export const addAccount = async (
   return { id };
 };
 
-// Assigns an account to a partner, or back to direct with null. The
+// assigns an account to a partner, or back to direct with null. the
 // contact invariant holds on both sides: every other account sharing
 // this contact must end with the same partner_id, so a partner's
 // shared email cannot leak onto a direct account and two partners
@@ -151,16 +151,16 @@ export const setAccountPartner = async (
 
   await writeStore(
     ctx,
-    (db) => {
-      const row = getAccountRow(db, accountId);
+    (database) => {
+      const row = getAccountRow(database, accountId);
       if (row === null) {
         throw new NxdError('not-found', `unknown account: ${accountId}`);
       }
-      if (partnerId !== null && getPartnerRow(db, partnerId) === null) {
+      if (partnerId !== null && getPartnerRow(database, partnerId) === null) {
         throw new NxdError('not-found', `unknown partner: ${partnerId}`);
       }
 
-      const sharedElsewhere = listAccountRows(db).some(
+      const sharedElsewhere = listAccountRows(database).some(
         (accountRow) =>
           accountRow.id !== accountId &&
           accountRow.contact === row.contact &&
@@ -173,7 +173,7 @@ export const setAccountPartner = async (
         );
       }
 
-      if (setAccountPartnerRow(db, accountId, partnerId) === 0) {
+      if (setAccountPartnerRow(database, accountId, partnerId) === 0) {
         throw new NxdError('not-found', `unknown account: ${accountId}`);
       }
     },
@@ -181,8 +181,8 @@ export const setAccountPartner = async (
   );
 };
 
-// Sets an account's user/profile limits. Refuses limits below current
-// usage. Values stay strings, so '08' is written and echoed as given.
+// sets an account's user/profile limits. refuses limits below current
+// usage. values stay strings, so '08' is written and echoed as given.
 export const setAccountQuota = async (
   ctx: ServerContext,
   accountId: string,
@@ -234,12 +234,14 @@ export const setAccountQuota = async (
   }
 
   // if the update matches 0 rows, the account was deleted after the
-  // check above — fail the same way. Quotas feed no generated file,
+  // check above — fail the same way. quotas feed no generated file,
   // so nothing is published.
   await writeStore(
     ctx,
-    (db) => {
-      if (setAccountQuotaRow(db, accountId, maxUsers, maxProfiles) === 0) {
+    (database) => {
+      if (
+        setAccountQuotaRow(database, accountId, maxUsers, maxProfiles) === 0
+      ) {
         throw new NxdError('not-found', `unknown account: ${accountId}`);
       }
     },
@@ -247,8 +249,8 @@ export const setAccountQuota = async (
   );
 };
 
-// Deletes an account: the row, the shared rate limit and the
-// account-level own-domain rows, in one transaction. The command
+// deletes an account: the row, the shared rate limit and the
+// account-level own-domain rows, in one transaction. the command
 // layer owns the confirm prompt and runs the same checks before it;
 // this function re-checks so other callers are safe too.
 export const deleteAccount = async (
@@ -270,7 +272,7 @@ export const deleteAccount = async (
     // break before "delete them first"
     throw new NxdError(
       'conflict',
-      `account ${accountId} still has users: ${users.map((userName) => `${userName} `).join('')}\n` +
+      `account ${accountId} still has users: ${users.join(' ') + ' '}\n` +
         'delete them first with del-user.',
     );
   }
@@ -279,14 +281,14 @@ export const deleteAccount = async (
   // and here
   await writeStore(
     ctx,
-    (db) => {
-      if (getAccountRow(db, accountId) === null) {
+    (database) => {
+      if (getAccountRow(database, accountId) === null) {
         throw new NxdError('not-found', `unknown account: ${accountId}`);
       }
 
-      deleteAccountRow(db, accountId);
-      deleteLimitRow(db, { acct: accountId, scope: 'account', user: '' });
-      deleteOwnDomainRows(db, {
+      deleteAccountRow(database, accountId);
+      deleteLimitRow(database, { acct: accountId, scope: 'account', user: '' });
+      deleteOwnDomainRows(database, {
         acct: accountId,
         level: 'account',
         profile: '',

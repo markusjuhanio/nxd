@@ -31,8 +31,8 @@ const toSummary = (
   };
 };
 
-// Data for show-partners: one summary per partner row, partners in id
-// order, member accounts in store order. A partner with no accounts
+// data for show-partners: one summary per partner row, partners in id
+// order, member accounts in store order. a partner with no accounts
 // yet lists an empty accounts array.
 export const listPartners = (ctx: ServerContext): PartnerSummary[] => {
   const partners = readStore(ctx.dataDb, listPartnerRows) ?? [];
@@ -40,7 +40,7 @@ export const listPartners = (ctx: ServerContext): PartnerSummary[] => {
   return partners.map((partnerRow) => toSummary(partnerRow, accounts));
 };
 
-// Data for one partner. Throws 'invalid' for a bad id shape and
+// data for one partner. throws 'invalid' for a bad id shape and
 // 'not-found' for an unknown partner.
 export const getPartner = (
   ctx: ServerContext,
@@ -53,7 +53,9 @@ export const getPartner = (
     );
   }
 
-  const row = readStore(ctx.dataDb, (db) => getPartnerRow(db, partnerId));
+  const row = readStore(ctx.dataDb, (database) =>
+    getPartnerRow(database, partnerId),
+  );
   if (row === null) {
     throw new NxdError('not-found', `unknown partner: ${partnerId}`);
   }
