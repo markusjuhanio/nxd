@@ -1,7 +1,7 @@
 // core/profiles/lifecycle.ts — the profile write side: add/delete
 // profile and the secret rotations as typed functions — data out,
 // NxdError/ExecError on failure, no io, no prompts, no exit codes.
-// Commands print and confirm. Every mutation is one writeStore
+// commands print and confirm. every mutation is one writeStore
 // transaction — the duplicate/quota checks run on the transaction's
 // own rows, each write appends a data.log audit line and the bundle
 // republish is the only publish.
@@ -53,6 +53,9 @@ import {
 import { requireUser } from '../users/users.ts';
 import { updateProfile } from './mobileconfig.ts';
 
+// the fixed wire query the DoH probe sends (a example.com A lookup)
+const PROBE_QUERY = 'dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
+
 // curl's exit codes for the transport failures the DoH probe can hit;
 // the probe failure surfaces as a curl-shaped ExecError.
 const CURL_CODES: Partial<Record<string, number>> = {
@@ -83,13 +86,13 @@ const curlExitCode = (err: NodeJS.ErrnoException): number => {
 // to loopback, SNI and :authority for the profile's DoT name — the
 // credential. dnsdist's DoH is HTTP/2-only (h1 gets 505), so this
 // goes through the shared node:http2 helper.
-// Resolves the HTTP status; rejects with a curl-mapped code on
-// transport failure. The argv embedded in the ExecError carries the
+// resolves the HTTP status; rejects with a curl-mapped code on
+// transport failure. the argv embedded in the ExecError carries the
 // secret SNI — callers inside the restore region wrap it.
 const dohProbeHttps = async (sni: string): Promise<number> => {
   try {
     return await probeDohHttpStatus({
-      path: `${DOH_PATH}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
+      path: `${DOH_PATH}?${PROBE_QUERY}`,
       sni,
       timeoutMs: 10000,
     });
@@ -105,7 +108,7 @@ const dohProbeHttps = async (sni: string): Promise<number> => {
         '%{http_code}',
         '--resolve',
         `${sni}:443:127.0.0.1`,
-        `${buildDohUrl(sni)}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
+        `${buildDohUrl(sni)}?${PROBE_QUERY}`,
       ],
       code: curlExitCode(err as NodeJS.ErrnoException),
       signal: null,
@@ -126,7 +129,7 @@ export interface AddedProfile {
 
 // add-profile — everything after the command's arg parsing: the DoT
 // name and download path, the profiles/users store write +
-// bundle publish, the mobileconfig re-render and the probes. The
+// bundle publish, the mobileconfig re-render and the probes. the
 // (account, user) pair is already split; a missing users row is created
 // under account. opts.checks is the addUser hook: its quota/duplicate
 // checks run inside the same transaction, before the
@@ -136,7 +139,7 @@ export const addProfile = async (
   account: string,
   user: string,
   profile: string,
-  opts?: { checks?: (db: DatabaseSync) => void },
+  opts?: { checks?: (database: DatabaseSync) => void },
 ): Promise<AddedProfile> => {
   const probe = ctx.dependencies.dohProbe ?? dohProbeHttps;
   const sleep = ctx.dependencies.sleep ?? delay;
@@ -145,13 +148,13 @@ export const addProfile = async (
   const domain =
     parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
 
-  // The name charsets are checked here; the duplicate check runs
+  // the name charsets are checked here; the duplicate check runs
   // inside the transaction where it cannot race.
-  if (!(
-    isValidAccountId(account) &&
-    isValidUserName(user) &&
-    isValidName(profile)
-  )) {
+  if (
+    !isValidAccountId(account) ||
+    !isValidUserName(user) ||
+    !isValidName(profile)
+  ) {
     throw new NxdError('invalid', 'use only a-z and 0-9 in names');
   }
   if (profile === 'all') {
@@ -167,23 +170,23 @@ export const addProfile = async (
 
   const added = await writeStore(
     ctx,
-    (db) => {
-      opts?.checks?.(db);
+    (database) => {
+      opts?.checks?.(database);
 
       // duplicate profile
-      if (getProfileRow(db, account, user, profile) !== null) {
+      if (getProfileRow(database, account, user, profile) !== null) {
         throw new NxdError('conflict', `profile ${profile} already exists`);
       }
 
       // the account exists and the profile quota is not
       // reached; maxProfiles stays verbatim text ('08' keeps its
       // leading zero in the error echo)
-      const accountRow = getAccountRow(db, account);
+      const accountRow = getAccountRow(database, account);
       if (accountRow === null) {
         throw new NxdError('not-found', `unknown account: ${account}`);
       }
 
-      const profileRows = listProfileRows(db, account);
+      const profileRows = listProfileRows(database, account);
       const profileCount = profileRows.length;
       const maxProfiles = accountRow.maxProfiles;
       const parsedMaxProfiles = parseInt64(maxProfiles);
@@ -197,12 +200,12 @@ export const addProfile = async (
         );
       }
 
-      const userRow = getUserRow(db, account, user);
+      const userRow = getUserRow(database, account, user);
       if (userRow === null) {
-        insertUserRow(db, { acct: account, user });
+        insertUserRow(database, { acct: account, user });
       }
 
-      insertProfileRow(db, {
+      insertProfileRow(database, {
         acct: account,
         dl: downloadPath,
         profile,
@@ -216,8 +219,8 @@ export const addProfile = async (
     { audit: `add-profile ${userKey(account, user)} ${profile}` },
   );
 
-  // The protected region: sleep → update-profile → DoH probe.
-  // Any failure deletes the just-written row (and the users row when it
+  // the protected region: sleep → update-profile → DoH probe.
+  // any failure deletes the just-written row (and the users row when it
   // became profile-less) in a second transaction and republishes —
   // 'failed, restoring old files' stays uniform so the probe's
   // secret-bearing argv never reaches stderr.
@@ -225,9 +228,9 @@ export const addProfile = async (
     try {
       await writeStore(
         ctx,
-        (db) => {
-          deleteProfileRows(db, account, user, profile);
-          deleteProfilelessUserRow(db, account, user);
+        (database) => {
+          deleteProfileRows(database, account, user, profile);
+          deleteProfilelessUserRow(database, account, user);
         },
         { audit: `add-profile ${userKey(account, user)} ${profile} rollback` },
       );
@@ -280,10 +283,10 @@ export const addProfile = async (
   };
 };
 
-// delete guard for dnsdist.conf binds. When the deployed dnsdist.conf
+// delete guard for dnsdist.conf binds. when the deployed dnsdist.conf
 // binds a profile's `u/<acct>/<user>/<profile>` alias to a plain-DNS
 // source range (e.g. the TV box's /32), the profile must not be
-// deleted — the bind would outlive the record it resolves. Text check
+// deleted — the bind would outlive the record it resolves. text check
 // on the deployed conf; the alias cannot collide with a longer key
 // because a `u/` alias ends at the profile name. deleteUser calls
 // this for every profile up front, so one bound profile refuses the
@@ -308,8 +311,8 @@ export const assertProfileUnbound = (
 // it): the users/profiles row removal commits in one transaction (the
 // users row goes when its last profile does) together with the level's
 // own-domain rows — the profile-level rows always, the user-level rows
-// when the users row went too. Then mobileconfig dir + uuid state
-// removal and the stats rows drop run after commit. The row is
+// when the users row went too. then mobileconfig dir + uuid state
+// removal and the stats rows drop run after commit. the row is
 // re-checked inside the transaction (the API path has no prior
 // prompt).
 export const deleteProfile = async (
@@ -327,8 +330,8 @@ export const deleteProfile = async (
 
   const row = await writeStore(
     ctx,
-    (db) => {
-      const profileRow = getProfileRow(db, account, user, profile);
+    (database) => {
+      const profileRow = getProfileRow(database, account, user, profile);
       if (profileRow === null) {
         throw new NxdError(
           'not-found',
@@ -336,7 +339,7 @@ export const deleteProfile = async (
         );
       }
 
-      deleteProfileRows(db, account, user, profile);
+      deleteProfileRows(database, account, user, profile);
 
       // the level's own-domain rows drop in the same commit — a crash
       // cannot leave the rules of a deleted target behind; the
@@ -347,9 +350,9 @@ export const deleteProfile = async (
         profile,
         user,
       };
-      deleteOwnDomainRows(db, profileOwnKey);
-      if (deleteProfilelessUserRow(db, account, user) > 0) {
-        deleteOwnDomainRows(db, {
+      deleteOwnDomainRows(database, profileOwnKey);
+      if (deleteProfilelessUserRow(database, account, user) > 0) {
+        deleteOwnDomainRows(database, {
           acct: account,
           level: 'user',
           profile: '',
@@ -362,7 +365,7 @@ export const deleteProfile = async (
   );
   const { downloadPath } = row;
 
-  // the download dir and the uuid state file. The dl value is
+  // the download dir and the uuid state file. the dl value is
   // guarded: an empty or crafted dl in a hand-edited row would delete
   // the profile root itself.
   if (isValidDownloadPath(downloadPath)) {
@@ -394,9 +397,9 @@ export const deleteProfile = async (
   );
 };
 
-// The shared rotate shape (rotate-*): one transaction updates the
+// the shared rotate shape (rotate-*): one transaction updates the
 // field only while it still equals the caller's expected-old value — a
-// secret that already rotated fails 'conflict'. The mobileconfig
+// secret that already rotated fails 'conflict'. the mobileconfig
 // re-render stays with the callers (rotate-download-path also removes
 // the old profile dir after it).
 const rotateCredentialField = async (
@@ -414,10 +417,10 @@ const rotateCredentialField = async (
 
   await writeStore(
     ctx,
-    (db) => {
+    (database) => {
       if (
         updateProfileCredentialField(
-          db,
+          database,
           account,
           user,
           profile,
@@ -426,7 +429,7 @@ const rotateCredentialField = async (
           newValue,
         ) === 0
       ) {
-        if (getProfileRow(db, account, user, profile) === null) {
+        if (getProfileRow(database, account, user, profile) === null) {
           throw new NxdError(
             'not-found',
             `profile not found: ${profileKey(account, user, profile)}`,
@@ -453,7 +456,7 @@ const rotateCredentialField = async (
 
 // rotate-sni — new random DoH/DoT SNI for one profile, re-rendering
 // the mobileconfig: the SNI is inside the DoH URL, so the profile must
-// be installed again. Returns the certificate end date for the command's two
+// be installed again. returns the certificate end date for the command's two
 // lines; `onRendered` fires right after the re-render.
 export const rotateSni = async (
   ctx: ServerContext,
@@ -467,8 +470,8 @@ export const rotateSni = async (
   requireUser(ctx, account, user);
 
   // the row's sni; an empty value counts as not-found
-  const row = readStore(ctx.dataDb, (db) =>
-    getProfileRow(db, account, user, profile),
+  const row = readStore(ctx.dataDb, (database) =>
+    getProfileRow(database, account, user, profile),
   );
   const oldSni = row?.sni ?? '';
   if (oldSni === '') {
@@ -497,7 +500,7 @@ export const rotateSni = async (
 };
 
 // rotate-download-path — new random download path for one profile.
-// No dnsdist check and no profile-name validation; the old
+// no dnsdist check and no profile-name validation; the old
 // download dir is removed after a successful re-render.
 // `onRendered` fires right after the re-render like rotateSni.
 export const rotateDownloadPath = async (
@@ -510,8 +513,8 @@ export const rotateDownloadPath = async (
   requireUser(ctx, account, user);
 
   // the row's dl; an empty value counts as not-found
-  const row = readStore(ctx.dataDb, (db) =>
-    getProfileRow(db, account, user, profile),
+  const row = readStore(ctx.dataDb, (database) =>
+    getProfileRow(database, account, user, profile),
   );
   const oldDownloadPath = row?.dl ?? '';
   if (oldDownloadPath === '') {

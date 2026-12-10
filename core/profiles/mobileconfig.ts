@@ -131,7 +131,7 @@ export const readOrCreateProfileUuids = (
 
 // everything after arg resolution: row lookup
 // field extraction, uuid state, render, openssl smime sign, install.
-// Typed: returns the certificate end date for the caller's
+// typed: returns the certificate end date for the caller's
 // 'certificate valid until: …' line, throws NxdError/ExecError.
 export const updateProfile = async (
   ctx: ServerContext,

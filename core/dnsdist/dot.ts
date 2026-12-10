@@ -1,6 +1,6 @@
 // core/dnsdist/dot.ts — an in-process DoT A query against dnsdist's
 // loopback :853 listener; in-process so the profile's DoT name never
-// reaches a child's argv. The wire shape is shared with the DoT probe
+// reaches a child's argv. the wire shape is shared with the DoT probe
 // in core/checks/probes.ts: id 0x1234, RD, one A question and an EDNS
 // OPT trailer — the DNS4EU fallback drops EDNS-less TCP queries.
 import { connect as tlsConnect } from 'node:tls';
@@ -13,24 +13,24 @@ export type DotQuery = (options: {
   timeoutMs: number;
 }) => Promise<string[]>;
 
-// Builds the DNS message: 12-byte header, encoded name, one A question,
-// and one OPT pseudo-record. The two-byte length prefix is the TCP DNS
-// frame length. Exported for tests because the socket side cannot run
+// builds the DNS message: 12-byte header, encoded name, one A question,
+// and one OPT pseudo-record. the two-byte length prefix is the TCP DNS
+// frame length. exported for tests because the socket side cannot run
 // in-process on the privileged port 853; tests exercise the wire layout
 // and parser directly.
 export const buildDotQueryFrame = (name: string): Buffer => {
   const encodedName = encodeDnsWireName(name);
   const message = Buffer.alloc(12 + encodedName.length + 4 + 11);
-  message.writeUInt16BE(0x1234, 0); // Query id, the probe marker.
-  message.writeUInt16BE(0x0100, 2); // Flags: recursion desired.
-  message.writeUInt16BE(1, 4); // Question count.
-  message.writeUInt16BE(0, 6); // Answer count.
-  message.writeUInt16BE(0, 8); // Authority count.
-  message.writeUInt16BE(1, 10); // Additional count: the EDNS OPT record.
+  message.writeUInt16BE(0x1234, 0); // query id, the probe marker.
+  message.writeUInt16BE(0x0100, 2); // flags: recursion desired.
+  message.writeUInt16BE(1, 4); // question count.
+  message.writeUInt16BE(0, 6); // answer count.
+  message.writeUInt16BE(0, 8); // authority count.
+  message.writeUInt16BE(1, 10); // additional count: the EDNS OPT record.
   encodedName.copy(message, 12);
   let offset = 12 + encodedName.length;
-  message.writeUInt16BE(1, offset); // Question type A.
-  message.writeUInt16BE(1, offset + 2); // Question class IN.
+  message.writeUInt16BE(1, offset); // question type A.
+  message.writeUInt16BE(1, offset + 2); // question class IN.
   offset += 4;
 
   // OPT record: root name, type 41, UDP size 1232, TTL 0, data length 0.
@@ -40,15 +40,15 @@ export const buildDotQueryFrame = (name: string): Buffer => {
   message.writeUInt32BE(0, offset + 5);
   message.writeUInt16BE(0, offset + 9);
 
-  // The two-byte length prefix that TCP DNS framing needs.
+  // the two-byte length prefix that TCP DNS framing needs.
   const framedQuery = Buffer.alloc(2 + message.length);
   framedQuery.writeUInt16BE(message.length, 0);
   message.copy(framedQuery, 2);
   return framedQuery;
 };
 
-// Walk one DNS wire name and return the offset just after it, or -1 on a
-// truncated or malformed name. Compression pointers count as two bytes.
+// walk one DNS wire name and return the offset just after it, or -1 on a
+// truncated or malformed name. compression pointers count as two bytes.
 const skipDnsWireName = (message: Buffer, offset: number): number => {
   for (;;) {
     if (offset >= message.length) {
@@ -62,7 +62,7 @@ const skipDnsWireName = (message: Buffer, offset: number): number => {
       return offset + 1 <= message.length ? offset + 1 : -1;
     }
     if (labelLength & 0xc0) {
-      return -1; // The 0x40 and 0x80 label flags never appear in a name.
+      return -1; // the 0x40 and 0x80 label flags never appear in a name.
     }
     offset += labelLength;
     if (offset > message.length) {
@@ -71,10 +71,10 @@ const skipDnsWireName = (message: Buffer, offset: number): number => {
   }
 };
 
-// Return the A records in a DNS reply: read the header, skip the questions,
-// then read each answer's name and record header. A type-1 record with four
-// data bytes becomes a dotted IPv4 address. Anything that does not parse
-// cleanly returns [] because a malformed answer is no answer. Exported for
+// return the A records in a DNS reply: read the header, skip the questions,
+// then read each answer's name and record header. a type-1 record with four
+// data bytes becomes a dotted IPv4 address. anything that does not parse
+// cleanly returns [] because a malformed answer is no answer. exported for
 // tests for the same reason as buildDotQueryFrame.
 export const parseARecords = (message: Buffer): string[] => {
   if (message.length < 12) {
@@ -114,13 +114,13 @@ export const parseARecords = (message: Buffer): string[] => {
   return addresses;
 };
 
-// Send one A query for `name` over TLS to 127.0.0.1:853 with `servername`
-// as SNI. Resolve the answer's A records, or [] on any failure: connect
-// error, timeout, short reply or malformed reply. The certificate is not
+// send one A query for `name` over TLS to 127.0.0.1:853 with `servername`
+// as SNI. resolve the answer's A records, or [] on any failure: connect
+// error, timeout, short reply or malformed reply. the certificate is not
 // verified because the check is the DNS answer, not the chain.
 export const dotQuery: DotQuery = ({ name, servername, timeoutMs }) => {
   return new Promise((resolve) => {
-    // Build the frame first: if encodeDnsWireName rejects the name, the
+    // build the frame first: if encodeDnsWireName rejects the name, the
     // promise rejects here and callers resolve '' instead of throwing inside
     // a listener.
     const queryFrame = buildDotQueryFrame(name);

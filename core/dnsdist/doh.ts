@@ -1,10 +1,10 @@
 // core/dnsdist/doh.ts — the DoH client-path HTTP probe. dnsdist's DoH is
 // HTTP/2-only (the nghttp2 backend answers HTTP/1.1 with 505): the probe
 // negotiates h2 through ALPN on a TLS socket to loopback :443 — Caddy's
-// wildcard DoH route forwards h2c to dnsdist :8053. The profile SNI stays
+// wildcard DoH route forwards h2c to dnsdist :8053. the profile SNI stays
 // the servername and authority because it is the credential; Caddy copies
 // it into the x-nxd-sni header for dnsdist. timeoutMs <= 0 means no timer.
-// Shared by `check` (probeDohStatusCode in core/checks/probes.ts) and
+// shared by `check` (probeDohStatusCode in core/checks/probes.ts) and
 // add-profile (core/profiles/lifecycle.ts).
 import { connect as http2Connect } from 'node:http2';
 import { connect as tlsConnect } from 'node:tls';
@@ -36,7 +36,7 @@ export const probeDohHttpStatus = ({
       },
     });
 
-    // Settle exactly once: the first outcome wins and the client always closes.
+    // settle exactly once: the first outcome wins and the client always closes.
     let settled = false;
     let timer: NodeJS.Timeout | null = null;
     const finish = (action: () => void): void => {
@@ -72,7 +72,7 @@ export const probeDohHttpStatus = ({
     });
     request.on('response', (headers) => {
       const status = headers[':status'] ?? 0;
-      request.resume(); // Drain the stream so it ends.
+      request.resume(); // drain the stream so it ends.
       request.on('end', () => {
         finish(() => {
           resolve(status);

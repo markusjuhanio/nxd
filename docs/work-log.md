@@ -1,3 +1,42 @@
+## [2026-12-10 12:58] [nxd] [main] core boring batch 15 — profiles and profile access
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 15 covers `core/profiles/lifecycle.ts`, `core/profiles/mobileconfig.ts`, `core/dnsdist/doh.ts` and `core/dnsdist/dot.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-15-profiles-profile-access.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-15-profiles-profile-access.md) — owner pre-approved implementation; Complexity 4, plan review round 1 no findings; `check-plan.sh` prints `plan ok`.
+- Share the fixed DoH probe query as one constant, use direct guard clauses for the name validators, full-word database names inside store callbacks, and lowercase plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no validation rule, store row, transaction, audit text, error kind or message, probe URL, wire format, or ordering change.
+
+**Walkthrough Summary**:
+- `core/profiles/lifecycle.ts` gains a `PROBE_QUERY` constant for the fixed `dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE` probe query; the probe URL and the curl-shaped `ExecError` argv both build from it, keeping the final strings byte-identical.
+- The name-validation check is now a direct `!isValidAccountId(account) || !isValidUserName(user) || !isValidName(profile)` guard instead of a negated `&&` chain; same validators, same order, same error.
+- Every `readStore`/`writeStore` callback parameter named `db` is now `database`, including the `opts.checks` type signature.
+- `core/dnsdist/doh.ts`, `core/dnsdist/dot.ts` and `core/profiles/mobileconfig.ts` got comment-only lowercase sweeps; wire-format comments keep their technical content (labels, flags, counts) in lowercase prose.
+- The roadmap completion-pass status now reads `B1-B15 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all four batch files — command output this session.
+- Verified: focused tests pass 37/37 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 15
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/profiles/{lifecycle,mobileconfig}.ts, core/dnsdist/{doh,dot}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-15-profiles-profile-access.md
+
 ## [2026-12-10 12:50] [nxd] [main] core boring batch 13 — accounts and partners
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 13 covers `core/accounts/accounts.ts`, `core/accounts/lifecycle.ts`, `core/partners/partners.ts` and `core/partners/lifecycle.ts`.
