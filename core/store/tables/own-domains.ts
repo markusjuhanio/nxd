@@ -2,7 +2,7 @@
 // CREATE text, the row types and every helper that reads or writes
 // it. level is 'profile' (acct+user+profile set), 'user' (acct+user
 // set, profile '') or 'account' (acct set, user/profile ''); kind
-// 'regex' is the (\.|^)name$ shape — name and below. The UNIQUE
+// 'regex' is the (\.|^)name$ shape — name and below. the UNIQUE
 // index allows an allow+deny pair on the same name/kind but
 // collapses exact duplicates.
 import type { DatabaseSync } from 'node:sqlite';
@@ -58,8 +58,8 @@ const OWN_DOMAIN_SELECT =
 
 // own_domains rows in the UNIQUE key's order — the deterministic view
 // the tests and readers share.
-export const listOwnDomainRows = (db: DatabaseSync): OwnDomainRow[] => {
-  return db
+export const listOwnDomainRows = (database: DatabaseSync): OwnDomainRow[] => {
+  return database
     .prepare(
       `${OWN_DOMAIN_SELECT} ORDER BY level, acct, user, profile, name, kind, action`,
     )
@@ -67,7 +67,7 @@ export const listOwnDomainRows = (db: DatabaseSync): OwnDomainRow[] => {
     .map(parseOwnDomainRow);
 };
 
-// The (level, acct, user, profile) tuple own_domains rows key on —
+// the (level, acct, user, profile) tuple own_domains rows key on —
 // unused components are ''.
 export interface OwnDomainKey {
   acct: string;
@@ -85,7 +85,10 @@ const validateOwnRuleSelector = (
   if ((name === undefined) !== (kind === undefined)) {
     throw new NxdError('invalid', 'name and kind must be given together');
   }
-  return name === undefined || kind === undefined ? null : { kind, name };
+  if (name === undefined || kind === undefined) {
+    return null;
+  }
+  return { kind, name };
 };
 
 const buildOwnDomainKeyFilter = (
@@ -98,7 +101,7 @@ const buildOwnDomainKeyFilter = (
 };
 
 export const countOwnDomainRows = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   key: OwnDomainKey,
   name?: string,
   kind?: OwnDomainRow['kind'],
@@ -118,7 +121,7 @@ export const countOwnDomainRows = (
     parameters.push(action);
   }
 
-  const result = db
+  const result = database
     .prepare(
       `SELECT count(*) AS n FROM own_domains WHERE ${conditions.join(' AND ')}`,
     )
@@ -126,12 +129,12 @@ export const countOwnDomainRows = (
   return requireNumber((result as Record<string, unknown> | undefined)?.n);
 };
 
-// Returns the inserted row count (0 = the row was already there).
+// returns the inserted row count (0 = the row was already there).
 export const insertOwnDomainRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   row: OwnDomainRow,
 ): number => {
-  const result = db
+  const result = database
     .prepare(
       'INSERT OR IGNORE INTO own_domains ' +
         '(level, acct, user, profile, name, kind, action, comment) ' +
@@ -150,13 +153,13 @@ export const insertOwnDomainRow = (
   return Number(result.changes);
 };
 
-// With only the key, every row of one own target is dropped (the
-// delete lifecycles' in-transaction sweep). With name and kind given
+// with only the key, every row of one own target is dropped (the
+// delete lifecycles' in-transaction sweep). with name and kind given
 // too, the delete narrows to one rule's rows, both actions (the part
 // del-domain writes in the store).
-// Returns the deleted row count.
+// returns the deleted row count.
 export const deleteOwnDomainRows = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   key: OwnDomainKey,
   name?: string,
   kind?: OwnDomainRow['kind'],
@@ -167,7 +170,7 @@ export const deleteOwnDomainRows = (
     conditions.push('name = ?', 'kind = ?');
     parameters.push(ruleSelector.name, ruleSelector.kind);
   }
-  const result = db
+  const result = database
     .prepare(`DELETE FROM own_domains WHERE ${conditions.join(' AND ')}`)
     .run(...parameters);
   return Number(result.changes);

@@ -1,3 +1,49 @@
+## [2026-12-10 06:39] [nxd] [main] core boring batch 8 — store policy tables
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 8 covers `core/store/tables/debug.ts`, `core/store/tables/limits.ts` and `core/store/tables/own-domains.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-8-store-policy-tables.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-8-store-policy-tables.md) — owner pre-approved implementation; Complexity 2 means no independent plan review; `check-plan.sh` prints `plan ok`.
+- Rename standalone internal database parameters to full words, flatten the own-domain selector return, and lowercase plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no SQL, schema, row, error, output, export, path, or format change.
+
+**Walkthrough Summary**:
+- Standalone internal `db` parameters now use the full word `database` in all three table files; the edit used a word boundary, so unrelated names stayed untouched.
+- `validateOwnRuleSelector` now returns its empty case in a plain guard before returning the rule object.
+- 7 plain-English comments were lowercased in `limits.ts` and `own-domains.ts`; SQL terms, filenames, identifiers, and technical names keep their real casing.
+- Exact SQL text, parameter order, row order, exported names, validation, and error text stay untouched.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: the existing SQLite tests cover debug, limit, own-domain, insert, count, and delete-row behavior — `tests/core/store/db.test.ts` read this session.
+- Verified: `node --check` clean on all three batch files — command output this session.
+- Verified: focused tests pass 19/19 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 8
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/store/tables/{debug,limits,own-domains}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-8-store-policy-tables.md
+**Git Context**: `e0c9f26` clarify store identity tables (head before this batch)
+**Cycle**: Started 2026-12-10 06:39; Finished -; Plan rounds 0 (Complexity 2, plan review skipped); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-10 06:25] [nxd] [main] core boring batch 7 — store identity tables
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 7 covers `core/store/tables/accounts.ts`, `core/store/tables/users.ts` and `core/store/tables/partners.ts`.

@@ -50,8 +50,8 @@ const parseLimitRow = (rawRow: Record<string, unknown>): LimitRow => {
 
 // limits table helper: key order like loadStoreRows — the rate-limit
 // read mode prints sorted keys anyway.
-export const listLimitRows = (db: DatabaseSync): LimitRow[] => {
-  return db
+export const listLimitRows = (database: DatabaseSync): LimitRow[] => {
+  return database
     .prepare(
       'SELECT scope, acct, user, value FROM limits ORDER BY scope, acct, user',
     )
@@ -59,23 +59,25 @@ export const listLimitRows = (db: DatabaseSync): LimitRow[] => {
     .map(parseLimitRow);
 };
 
-// Single-key limit writes for applyRateLimit: the value is stored exactly
+// single-key limit writes for applyRateLimit: the value is stored exactly
 // as given, so '08' keeps its leading zero.
 export const setLimitRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   row: { acct: string; scope: LimitScope; user: string },
   value: string,
 ): void => {
-  db.prepare(
-    'INSERT OR REPLACE INTO limits (scope, acct, user, value) VALUES (?, ?, ?, ?)',
-  ).run(row.scope, row.acct, row.user, value);
+  database
+    .prepare(
+      'INSERT OR REPLACE INTO limits (scope, acct, user, value) VALUES (?, ?, ?, ?)',
+    )
+    .run(row.scope, row.acct, row.user, value);
 };
 
 export const deleteLimitRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   row: { acct: string; scope: LimitScope; user: string },
 ): void => {
-  db.prepare(
-    'DELETE FROM limits WHERE scope = ? AND acct = ? AND user = ?',
-  ).run(row.scope, row.acct, row.user);
+  database
+    .prepare('DELETE FROM limits WHERE scope = ? AND acct = ? AND user = ?')
+    .run(row.scope, row.acct, row.user);
 };

@@ -29,8 +29,8 @@ const parseDebugRow = (rawRow: Record<string, unknown>): DebugRow => {
 
 // debug_expiries rows in seq order; duplicate users keep every row,
 // so a reader that uses the last row sees the newest one.
-export const listDebugRows = (db: DatabaseSync): DebugRow[] => {
-  return db
+export const listDebugRows = (database: DatabaseSync): DebugRow[] => {
+  return database
     .prepare('SELECT acct, user, epoch FROM debug_expiries ORDER BY seq')
     .all()
     .map(parseDebugRow);
@@ -40,24 +40,26 @@ export const listDebugRows = (db: DatabaseSync): DebugRow[] => {
 // text, so the CAST is what makes the expiry comparison numeric; one
 // call drops the target user's rows and every expired row.
 export const deleteDebugRows = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   acct: string,
   user: string,
   nowEpochSec: number,
 ): void => {
-  db.prepare(
-    'DELETE FROM debug_expiries WHERE (acct = ? AND user = ?) ' +
-      'OR CAST(epoch AS INTEGER) <= ?',
-  ).run(acct, user, nowEpochSec);
+  database
+    .prepare(
+      'DELETE FROM debug_expiries WHERE (acct = ? AND user = ?) ' +
+        'OR CAST(epoch AS INTEGER) <= ?',
+    )
+    .run(acct, user, nowEpochSec);
 };
 
 export const insertDebugRow = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   acct: string,
   user: string,
   epoch: string,
 ): void => {
-  db.prepare(
-    'INSERT INTO debug_expiries (acct, user, epoch) VALUES (?, ?, ?)',
-  ).run(acct, user, epoch);
+  database
+    .prepare('INSERT INTO debug_expiries (acct, user, epoch) VALUES (?, ?, ?)')
+    .run(acct, user, epoch);
 };
