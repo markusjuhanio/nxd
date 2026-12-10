@@ -1,6 +1,6 @@
 // core/system/status-page.ts — the public info page: buildPublicPage
 // generates it for a user, setPublicPage publishes/removes it at the
-// domain root. File errors throw instead of reaching the final message;
+// domain root. file errors throw instead of reaching the final message;
 // the built page is served only after `public-page on`.
 import {
   chmodSync,
@@ -74,7 +74,7 @@ const PROFILE_TEXT: Record<string, ProfileText> = {
   },
 };
 
-// the card HTML. The DoH URL is built from the profile's SNI.
+// the card HTML. the DoH URL is built from the profile's SNI.
 const buildProfileCardHtml = (
   profile: string,
   recommendedClass: string,
@@ -99,31 +99,13 @@ const buildProfileTabHtml = (
   return `<button type="button" role="tab" data-tab="${profile}"><span class="en">${shortNameEnglish}</span><span class="fi">${shortNameFinnish}</span></button>`;
 };
 
-export interface BuildPublicPageResult {
-  domain: string;
-  live: boolean; // a live index.html existed and got install-updated
-}
-
-export const buildPublicPage = async (
+// per profile default/ads/threat/kids: the pair+profile row's
+// dl/sni go into the card + tab.
+const collectProfileCards = (
   context: ServerContext,
-  account: string,
-  user: string,
-): Promise<BuildPublicPageResult> => {
-  // ROOT_DOMAIN is the page's public URL; DOMAIN is where the profile
-  // downloads are served. config.env; the command passes the
-  // account+user pair (default nxd public)
-  const env = parseEnvironmentFile(readIfExists(context.configEnv) ?? '');
-  const domain = env.ROOT_DOMAIN ?? '';
-  const downloadBaseUrl = env.DOMAIN ?? '';
-  // resolve the pair + the existence check; a missing store resolves
-  // to no users → user not found
-  const pair = requireUser(context, account, user);
-  const displayUser = userKey(pair.acct, pair.user);
-  const outDir = context.publicBuiltDir;
-  const liveDir = dirname(context.publicIndex);
-
-  // per profile default/ads/threat/kids: the pair+profile row's
-  // dl/sni go into the card + tab.
+  pair: { acct: string; user: string },
+  downloadBaseUrl: string,
+): { cardLines: string[]; tabLines: string[] } => {
   const cardLines: string[] = [];
   const tabLines: string[] = [];
   for (const profile of ['default', 'ads', 'threat', 'kids']) {
@@ -165,14 +147,14 @@ export const buildPublicPage = async (
       ),
     );
   }
+  return { cardLines, tabLines };
+};
 
-  // no cards → the user has none of the four profiles
-  if (cardLines.length === 0) {
-    throw new NxdError('not-found', `no profiles found for ${displayUser}`);
-  }
-
-  mkdirSync(outDir, { recursive: true });
-
+const stagePublicFonts = (
+  context: ServerContext,
+  outDir: string,
+  liveDir: string,
+): void => {
   // any non-dot .woff2 counts — a missing dir reads empty and drives
   // the explicit no-fonts error
   let fontNames: string[] = [];
@@ -209,10 +191,16 @@ export const buildPublicPage = async (
       chmodSync(join(directory, name), 0o644);
     }
   }
+};
 
-  // the template splice: the @@TABS@@ marker is replaced by the tabs
-  // concatenated with NO separator; the @@CARDS@@ line is replaced by
-  // the card lines; output ends with \n.
+// the template splice: the @@TABS@@ marker is replaced by the tabs
+// concatenated with NO separator; the @@CARDS@@ line is replaced by
+// the card lines; output ends with \n.
+const renderIndexHtml = (
+  context: ServerContext,
+  tabLines: string[],
+  cardLines: string[],
+): string => {
   const templateText = readIfExists(context.publicPageTemplate);
   if (templateText === null) {
     throw new NxdError('failed', `cannot read ${context.publicPageTemplate}`);
@@ -232,8 +220,48 @@ export const buildPublicPage = async (
     }
   }
 
-  const indexHtml =
-    outputLines.length === 0 ? '' : `${outputLines.join('\n')}\n`;
+  return outputLines.length === 0 ? '' : `${outputLines.join('\n')}\n`;
+};
+
+export interface BuildPublicPageResult {
+  domain: string;
+  live: boolean; // a live index.html existed and got install-updated
+}
+
+export const buildPublicPage = async (
+  context: ServerContext,
+  account: string,
+  user: string,
+): Promise<BuildPublicPageResult> => {
+  // ROOT_DOMAIN is the page's public URL; DOMAIN is where the profile
+  // downloads are served. config.env; the command passes the
+  // account+user pair (default nxd public)
+  const env = parseEnvironmentFile(readIfExists(context.configEnv) ?? '');
+  const domain = env.ROOT_DOMAIN ?? '';
+  const downloadBaseUrl = env.DOMAIN ?? '';
+  // resolve the pair + the existence check; a missing store resolves
+  // to no users → user not found
+  const pair = requireUser(context, account, user);
+  const displayUser = userKey(pair.acct, pair.user);
+  const outDir = context.publicBuiltDir;
+  const liveDir = dirname(context.publicIndex);
+
+  const { cardLines, tabLines } = collectProfileCards(
+    context,
+    pair,
+    downloadBaseUrl,
+  );
+
+  // no cards → the user has none of the four profiles
+  if (cardLines.length === 0) {
+    throw new NxdError('not-found', `no profiles found for ${displayUser}`);
+  }
+
+  mkdirSync(outDir, { recursive: true });
+
+  stagePublicFonts(context, outDir, liveDir);
+
+  const indexHtml = renderIndexHtml(context, tabLines, cardLines);
   writeFileSync(join(outDir, 'index.html'), indexHtml);
   chmodSync(outDir, 0o755);
   chmodSync(join(outDir, 'index.html'), 0o644);

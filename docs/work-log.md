@@ -1,3 +1,42 @@
+## [2026-12-10 13:56] [nxd] [main] core boring batch 22 — system services and public output
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 22 covers `core/system/caddy.ts`, `core/system/command-list.ts` and `core/system/status-page.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-22-system-services.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-22-system-services.md) — owner pre-approved implementation; Complexity 4, plan review ran with 2 low findings, both fixed in the plan (`profileKey` added to couplings, move range corrected to `:125-167`); `check-plan.sh` prints `plan ok`.
+- Extract `collectProfileCards`/`stagePublicFonts`/`renderIndexHtml` verbatim out of `buildPublicPage`, and lowercase plain-English comments; every emitted string, file mode, and error stays identical.
+- Strict TypeScript typing stays; `PROFILE_TEXT`/`COMMAND_LIST_TEXT` user-facing data untouched.
+
+**Walkthrough Summary**:
+- `core/system/status-page.ts` `buildPublicPage` is now flat orchestration (~55 lines): env parse → `requireUser` → `collectProfileCards` → empty-cards `not-found` → `mkdirSync` → `stagePublicFonts` → `renderIndexHtml` + write/chmod → live install → return.
+- The three new module helpers are verbatim moves: the profile-card loop (with its `dl`/`sni` validation), the font check + both font copies + chmod loop, and the `@@TABS@@`/`@@CARDS@@` template splice with the `() => tabsHtml` function replacer.
+- Plain-English comments lowercased across `status-page.ts`, `caddy.ts`, `command-list.ts`; `updateCaddy` was already flat and needed comments only. `PROFILE_TEXT`, `COMMAND_LIST_TEXT`, `ROOT_DOMAIN`, `GOMAXPROCS`, `ExecError`, `NxdError`, and other technical names keep real casing.
+- Plan review: 2 low findings fixed in the plan. Change review round 1: no findings.
+- The roadmap completion-pass status now reads `B1-B22 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on the three batch files — command output this session.
+- Verified: focused tests pass 36/36 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: plan review 2 low findings fixed; change review no findings — `.agents/reports/plan-review-core-boring-batch-22.md`, `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 22
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/system/{caddy,command-list,status-page}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-22-system-services.md
+
 ## [2026-12-10 13:42] [nxd] [main] core boring batch 21 — backup and recovery operations
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 21 covers `core/system/backups.ts`, `core/system/restore.ts`, `core/system/jobs.ts` and `core/system/updates.ts`.

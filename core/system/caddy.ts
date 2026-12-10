@@ -16,9 +16,9 @@ import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
-// a version probe masks failure entirely (non-zero AND spawn error):
+// a version probe masks failure entirely (non-zero and spawn error):
 // try/catch → '' plus allowFail; trailing newlines stripped, interior
-// kept. Same pattern as readInstalledCaddyVersion in updates.ts.
+// kept. same pattern as readInstalledCaddyVersion in updates.ts.
 const readVersionOutput = async (
   context: ServerContext,
   path: string,
@@ -36,7 +36,7 @@ const readVersionOutput = async (
 
 // emit carries the message lines ('err' is the restore notice); the
 // module-missing failures throw NxdError instead so runMain prints
-// them once. A failed child propagates ExecError — runMain exits the
+// them once. a failed child propagates ExecError — runMain exits the
 // child's own code and prints its line.
 export const updateCaddy = async (
   context: ServerContext,
@@ -176,8 +176,8 @@ export const updateCaddy = async (
   }
 };
 
-// The caddy log window: rotated files gunzip'd in glob order, then
-// the live log; only lines with "ts":N >= sinceSeconds survive. Lines
+// the caddy log window: rotated files gunzip'd in glob order, then
+// the live log; only lines with "ts":N >= sinceSeconds survive. lines
 // stay raw — consumers do their own field extraction.
 export const readCaddyLogLinesSince = (
   context: ServerContext,
@@ -224,9 +224,9 @@ export const readCaddyLogLinesSince = (
   return lines;
 };
 
-// One JSON.parse per caddy access-log line — the fields the reports extract
-// (server/caddy/Caddyfile `format json`). A field is null when absent or
-// mistyped. Malformed JSON yields all-null fields.
+// one JSON.parse per caddy access-log line — the fields the reports extract
+// (server/caddy/Caddyfile `format json`). a field is null when absent or
+// mistyped. malformed JSON yields all-null fields.
 export interface CaddyLogEntry {
   duration: number | null;
   method: string | null;
