@@ -1,4 +1,4 @@
-// Shared WireGuard display parsing and health limits. Pure: no node: imports.
+// shared WireGuard display parsing and health limits. pure: no node: imports.
 
 export const WIREGUARD_ACTIVE_SECONDS = 300;
 
@@ -8,7 +8,7 @@ export interface WireGuardShowRow {
 }
 
 // `wg show wg0 <what>` script output is one whitespace-separated key/value
-// row per peer. Keep one-field rows with an empty value so callers that count
+// row per peer. keep one-field rows with an empty value so callers that count
 // lines keep their existing behavior.
 export const parseWireGuardShowRows = (text: string): WireGuardShowRow[] => {
   const rows: WireGuardShowRow[] = [];

@@ -1,3 +1,44 @@
+## [2026-12-10 14:23] [nxd] [main] core boring batch 23 — network events and WireGuard
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 23 (final batch) covers `core/system/events.ts`, `core/system/wireguard.ts` and `core/pure/wireguard.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-23-events-wireguard.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-23-events-wireguard.md) — owner pre-approved implementation; Complexity 5, plan review ran with 4 findings (1 high, 3 low), all fixed in the plan (`startVpnPoll` must be async/`Promise<NodeJS.Timeout>` because it awaits the `wg show` seed before `setInterval`); `check-plan.sh` prints `plan ok`.
+- Split the ~400-line `streamLiveEvents` into seven verbatim module helpers and flatten the orchestrator; dedup the rotate/rollback peer preamble in `wireguard.ts`; lowercase plain-English comments.
+- Strict TypeScript typing stays; every emitted string, stream/poll order, error path and timer behavior stays identical.
+
+**Walkthrough Summary**:
+- `core/system/events.ts` `streamLiveEvents` is now flat orchestration (~100 lines): tagger → clear/header → five `stream()` pushes (access.log WEB, kernel journalctl fan-out, sshd/sudo auth, files.log FILE) → `startLimitPoll`/`startDohPoll`/`await startVpnPoll` → `Promise.all` → three `clearInterval` calls, all in the original order.
+- New module helpers are verbatim moves: `createAccessLogLineHandler`, `createKernelLineHandlers` (returns `{dotLine, firewallLine, outboundLine}` — fan-out order preserved at the call site), `createAuthLineHandler`, `createFileChangeLineHandler`, `startLimitPoll`, `startDohPoll`, and `async startVpnPoll` (seeds `handshakeByPublicKey` via `wg show` before arming the interval, awaited by the caller).
+- Section-label comments stayed in `streamLiveEvents`; implementation comments (SYN note, seed-map note, poll-window clamp note, `every matching line prints`) traveled with their blocks. Plain-English comments lowercased; protocol/tag names (DoH, DoT, SSH, WEB, SUDO, FILE, VPN, LIMIT, FW, OUT, PTR, Node, WireGuard) keep real casing.
+- `core/system/wireguard.ts`: new `resolvePeerWithPreviousKey` dedups the exact rotate/rollback preamble (`resolvePeer` + `required(peer.preSharedKey)` + `PRESHARED_KEY_PATTERN` check), called inside each `withFileLock` callback so error order is unchanged; peer-name sort now uses shared `compareStrings`; header comment lowercased.
+- `core/pure/wireguard.ts`: header and `keep` comments lowercased only.
+- Plan review: 4 findings fixed in the plan. Change review round 1: 1 style finding (historical `no longer` wording in the access.log comment) fixed to present tense.
+- The roadmap completion-pass status now reads `B1-B23 done` — the full 23-batch series is complete.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on the three batch files — command output this session.
+- Verified: focused tests pass 42/42 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: plan review 4 findings fixed; change review 1 style finding fixed — `.agents/reports/plan-review-core-boring-batch-23.md`, `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 23
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/system/{events,wireguard}.ts, core/pure/wireguard.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-23-events-wireguard.md
+
 ## [2026-12-10 13:56] [nxd] [main] core boring batch 22 — system services and public output
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 22 covers `core/system/caddy.ts`, `core/system/command-list.ts` and `core/system/status-page.ts`.

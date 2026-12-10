@@ -1,5 +1,5 @@
 // core/system/wireguard.ts — PiVPN WireGuard shared-key inventory,
-// rotation, verification and rollback. Secrets stay in process memory and
+// rotation, verification and rollback. secrets stay in process memory and
 // root-only files; output carries states and paths only.
 import {
   chmodSync,
@@ -13,7 +13,11 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { formatAge, parseLeadingNumber } from '../pure/format.ts';
+import {
+  compareStrings,
+  formatAge,
+  parseLeadingNumber,
+} from '../pure/format.ts';
 import {
   parseWireGuardShowRows,
   WIREGUARD_ACTIVE_SECONDS,
@@ -302,6 +306,21 @@ const resolvePeer = (peers: PeerBlock[], peerReference: string): PeerBlock => {
   return throwNotFound(`wireguard peer not found: ${peerReference}`);
 };
 
+const resolvePeerWithPreviousKey = (
+  context: ServerContext,
+  peerReference: string,
+): { peer: PeerBlock; previousPreSharedKey: string } => {
+  const peer = resolvePeer(readPeerBlocks(context), peerReference);
+  const previousPreSharedKey = required(
+    peer.preSharedKey,
+    `wireguard peer has no valid PresharedKey: ${peer.name}`,
+  );
+  if (!PRESHARED_KEY_PATTERN.test(previousPreSharedKey)) {
+    throwFailure(`wireguard peer has no valid PresharedKey: ${peer.name}`);
+  }
+  return { peer, previousPreSharedKey };
+};
+
 const readWireGuardShowOutput = async (
   context: ServerContext,
   what: string,
@@ -421,9 +440,9 @@ const worstPreSharedKeyState = (
 export const inventoryPreSharedKeys = async (
   context: ServerContext,
 ): Promise<{ ok: boolean; rows: WireGuardInventoryRow[] }> => {
-  const peers = readPeerBlocks(context).sort((first, second) => {
-    return first.name < second.name ? -1 : first.name > second.name ? 1 : 0;
-  });
+  const peers = readPeerBlocks(context).sort((first, second) =>
+    compareStrings(first.name, second.name),
+  );
   const runtime = await readRuntimeKeyStates(context);
   const rows: WireGuardInventoryRow[] = [];
   let ok = true;
@@ -703,14 +722,10 @@ export const rotatePreSharedKey = async (
     lockPath(context),
     { busy: 'another wg-psk command is running', waitMs: 1000 },
     async () => {
-      const peer = resolvePeer(readPeerBlocks(context), peerReference);
-      const previousPreSharedKey = required(
-        peer.preSharedKey,
-        `wireguard peer has no valid PresharedKey: ${peer.name}`,
+      const { peer, previousPreSharedKey } = resolvePeerWithPreviousKey(
+        context,
+        peerReference,
       );
-      if (!PRESHARED_KEY_PATTERN.test(previousPreSharedKey)) {
-        throwFailure(`wireguard peer has no valid PresharedKey: ${peer.name}`);
-      }
       const paths = {
         client: clientPath(context, peer.name),
         key: keyPath(context, peer.name),
@@ -799,14 +814,10 @@ export const rollbackPreSharedKey = async (
     lockPath(context),
     { busy: 'another wg-psk command is running', waitMs: 1000 },
     async () => {
-      const peer = resolvePeer(readPeerBlocks(context), peerReference);
-      const previousPreSharedKey = required(
-        peer.preSharedKey,
-        `wireguard peer has no valid PresharedKey: ${peer.name}`,
+      const { peer, previousPreSharedKey } = resolvePeerWithPreviousKey(
+        context,
+        peerReference,
       );
-      if (!PRESHARED_KEY_PATTERN.test(previousPreSharedKey)) {
-        throwFailure(`wireguard peer has no valid PresharedKey: ${peer.name}`);
-      }
       const preSharedKey = readRollbackPreSharedKey(context, peer);
       await applyPreSharedKeyWithRollback(
         context,
