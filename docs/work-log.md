@@ -1,3 +1,51 @@
+## [2026-12-10 12:14] [nxd] [main] core boring batch 14 — user records and lifecycle
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 14 covers `core/users/users.ts`, `core/users/lifecycle.ts`, `core/users/own-domains.ts` and `core/users/users-cdb.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-14-user-records-lifecycle.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-14-user-records-lifecycle.md) — owner pre-approved implementation; Complexity 5 with independent plan review rounds 1-3; `check-plan.sh` prints `plan ok`.
+- Share one internal helper for the stats and threat-log flag writes, return own-domain targets directly, simplify the rule-cap check and sort comparator, flatten the qps parser, and use full-word database names.
+- Strict TypeScript typing stays; no `any` drift and no store row, audit text, error, own-domain rule, CDB key/value, record order, duplicate-key, path, or format change.
+
+**Walkthrough Summary**:
+- `setUserStats` and `setUserThreatlog` now share one internal `setUserProfileFlag` helper; the mode check, user-existence check, flag write, audit line, and off-mode row cleanup run in the same order with the same texts.
+- `resolveOwnTarget` returns a complete target object from each branch instead of mutating a default object; the validation order is unchanged.
+- The rule-cap check is a direct `>=` comparison, the sort comparator uses one `ownDomainKindOrder` helper, and `parseQpsLimit` uses early returns.
+- Store callback parameters use `database` instead of `db` across the four files.
+- Plain-English comments were lowercased, including sentence starts after periods; identifiers and technical names keep their real casing.
+- The roadmap completion-pass status now reads `B1-B10 and B14 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: plan review round 3 no findings — `.agents/reports/plan-review-core-boring-batch-14.md` this session.
+- Verified: `node --check` clean on all four batch files — command output this session.
+- Verified: focused tests pass 44/44 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 2 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 14
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/users/{users,lifecycle,own-domains,users-cdb}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-14-user-records-lifecycle.md
+**Git Context**: `6bc82a5` clarify cdb build flow (head before this batch)
+**Cycle**: Started 2026-12-10 11:45; Finished -; Plan rounds 3; Change rounds 2; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-10 11:34] [nxd] [main] core boring batch 10 — cdb build and decisions
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 10 covers `core/cdb/write.ts`, `core/cdb/bundle.ts`, `core/cdb/decide.ts`, plus the shared file helper and installer contracts they now reuse.

@@ -5,6 +5,8 @@
 // checks run inside addProfile's transaction through its checks
 // hook; the flag writes go through writeStore. Typed: data out,
 // NxdError / ExecError on failure, no io/prompts/exit codes.
+import type { DatabaseSync } from 'node:sqlite';
+
 import type { ServerContext } from '../runtime/context.ts';
 
 import { readAccountRow } from '../accounts/accounts.ts';
@@ -44,10 +46,10 @@ export interface AddUserResult {
 }
 
 // addUser — the quota and duplicate checks, then addProfile for the
-// 'default' profile, then the optional rate limit. The user/profile
+// 'default' profile, then the optional rate limit. the user/profile
 // quota and duplicate-user checks run inside addProfile's
 // transaction so the user, the profile and the checks commit
-// together; the account existence check runs outside it. The quota
+// together; the account existence check runs outside it. the quota
 // check counts the one new profile (+1).
 export const addUser = async (
   ctx: ServerContext,
@@ -66,7 +68,7 @@ export const addUser = async (
     throw new NxdError('invalid', 'limit must be a number');
   }
 
-  // Only the account existence is checked here; the quota and
+  // only the account existence is checked here; the quota and
   // duplicate checks run inside addProfile's transaction through the
   // checks hook below.
   const accountRow = readAccountRow(ctx, account);
@@ -74,16 +76,16 @@ export const addUser = async (
     throw new NxdError('not-found', `unknown account: ${account}`);
   }
 
-  // An addProfile failure propagates and addUser stops before the
+  // an addProfile failure propagates and addUser stops before the
   // limit write.
   const first = await addProfile(ctx, account, name, 'default', {
-    checks: (db) => {
-      const row = getAccountRow(db, account);
+    checks: (database) => {
+      const row = getAccountRow(database, account);
       if (row === null) {
         throw new NxdError('not-found', `unknown account: ${account}`);
       }
 
-      const userCount = listUserRows(db).filter(
+      const userCount = listUserRows(database).filter(
         (userRow) => userRow.acct === account,
       ).length;
       const parsedMaxUsers = parseInt64(row.maxUsers);
@@ -94,7 +96,7 @@ export const addUser = async (
         );
       }
 
-      const profileCount = listProfileRows(db, account).length;
+      const profileCount = listProfileRows(database, account).length;
       const parsedMaxProfiles = parseInt64(row.maxProfiles);
       if (
         parsedMaxProfiles === null ||
@@ -106,7 +108,7 @@ export const addUser = async (
         );
       }
 
-      if (getUserRow(db, account, name) !== null) {
+      if (getUserRow(database, account, name) !== null) {
         throw new NxdError(
           'conflict',
           `user already exists: ${userKey(account, name)}`,
@@ -115,7 +117,7 @@ export const addUser = async (
     },
   });
 
-  // An empty or zero qps writes no limit.
+  // an empty or zero qps writes no limit.
   const parsedQps = parseInt64(qpsLimit);
   const effectiveLimit = parsedQps !== null && parsedQps > 0n ? qpsLimit : null;
   if (effectiveLimit !== null) {
@@ -136,7 +138,7 @@ export interface DeleteUserResult {
 
 // deleteUser — the profiles loop stops at the first failed delete and
 // reports which one; the remaining cleanup (the limit removal) runs
-// only after all profiles are gone. Failures propagate. Each
+// only after all profiles are gone. failures propagate. each
 // deleteProfile is its own audited transaction; the users row
 // disappears with the last profile and that transaction drops the
 // user-level own-domain rows with it.
@@ -149,7 +151,7 @@ export const deleteUser = async (
     profiles?: string[];
   },
 ): Promise<DeleteUserResult> => {
-  // A command passes the list it printed in its prompt; API callers
+  // a command passes the list it printed in its prompt; API callers
   // omit it and the list comes from the store's profile rows in seq
   // order.
   const profileNames =
@@ -166,14 +168,14 @@ export const deleteUser = async (
     );
   }
 
-  // The dnsdist BINDS guard runs up front: a bound profile anywhere
+  // the dnsdist BINDS guard runs up front: a bound profile anywhere
   // in the list refuses the whole delete before the first row is
   // touched.
   for (const profile of profileNames) {
     assertProfileUnbound(ctx, account, user, profile);
   }
 
-  // Each deleted profile is reported through onDeleted right away, so
+  // each deleted profile is reported through onDeleted right away, so
   // a later failure cannot hide the progress already reported.
   const deleted: string[] = [];
   for (const profile of profileNames) {
@@ -193,39 +195,54 @@ export const deleteUser = async (
   return { deleted };
 };
 
-// setUserStats — sets the stats flag on every profile row of one
-// user; 'off' also drops the user's past stats rows. The mode check
-// runs before the existence check. The flag write is one transaction
-// over profiles.stats_off.
-export const setUserStats = async (
+type ProfileFlagWriter = (
+  database: DatabaseSync,
+  account: string,
+  user: string,
+  flagOff: boolean,
+) => number;
+
+type ProfileFlagCleanup = (
+  ctx: ServerContext,
+  account: string,
+  user: string,
+  nowMilliseconds: number,
+) => void;
+
+// setUserProfileFlag — the shared stats/threat-log flag flow: the mode
+// check runs before the existence check, the flag write is one
+// transaction, and 'off' drops the user's past rows after the commit.
+const setUserProfileFlag = async (
   ctx: ServerContext,
   account: string,
   user: string,
   mode: string,
+  options: {
+    auditAction: string;
+    cleanup: ProfileFlagCleanup;
+    writeFlag: ProfileFlagWriter;
+  },
 ): Promise<void> => {
-  // The mode check runs before the row-existence check.
   if (mode !== 'on' && mode !== 'off') {
     throw new NxdError('invalid', 'use on or off');
   }
 
+  const key = userKey(account, user);
   await writeStore(
     ctx,
-    (db) => {
-      if (getUserRow(db, account, user) === null) {
-        throw new NxdError(
-          'not-found',
-          `user not found: ${userKey(account, user)}`,
-        );
+    (database) => {
+      if (getUserRow(database, account, user) === null) {
+        throw new NxdError('not-found', `user not found: ${key}`);
       }
 
-      setProfileStatsOff(db, account, user, mode === 'off');
-      return userKey(account, user);
+      options.writeFlag(database, account, user, mode === 'off');
+      return key;
     },
-    { audit: `set-stats ${userKey(account, user)} ${mode}` },
+    { audit: `${options.auditAction} ${key} ${mode}` },
   );
 
   if (mode === 'off') {
-    deleteUserStatsRows(
+    options.cleanup(
       ctx,
       account,
       user,
@@ -234,38 +251,32 @@ export const setUserStats = async (
   }
 };
 
+// setUserStats — sets the stats flag on every profile row of one
+// user; 'off' also drops the user's past stats rows.
+export const setUserStats = async (
+  ctx: ServerContext,
+  account: string,
+  user: string,
+  mode: string,
+): Promise<void> => {
+  await setUserProfileFlag(ctx, account, user, mode, {
+    auditAction: 'set-stats',
+    cleanup: deleteUserStatsRows,
+    writeFlag: setProfileStatsOff,
+  });
+};
+
+// setUserThreatlog — sets the threat-log flag on every profile row of
+// one user; 'off' also drops the user's past threat-log lines.
 export const setUserThreatlog = async (
   ctx: ServerContext,
   account: string,
   user: string,
   mode: string,
 ): Promise<void> => {
-  if (mode !== 'on' && mode !== 'off') {
-    throw new NxdError('invalid', 'use on or off');
-  }
-
-  await writeStore(
-    ctx,
-    (db) => {
-      if (getUserRow(db, account, user) === null) {
-        throw new NxdError(
-          'not-found',
-          `user not found: ${userKey(account, user)}`,
-        );
-      }
-
-      setProfileThreatlogOff(db, account, user, mode === 'off');
-      return userKey(account, user);
-    },
-    { audit: `set-threats ${userKey(account, user)} ${mode}` },
-  );
-
-  if (mode === 'off') {
-    deleteUserThreatLogLines(
-      ctx,
-      account,
-      user,
-      ctx.dependencies.nowMilliseconds ?? Date.now(),
-    );
-  }
+  await setUserProfileFlag(ctx, account, user, mode, {
+    auditAction: 'set-threats',
+    cleanup: deleteUserThreatLogLines,
+    writeFlag: setProfileThreatlogOff,
+  });
 };

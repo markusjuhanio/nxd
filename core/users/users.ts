@@ -1,5 +1,5 @@
 // core/users/users.ts — the store's users/profiles readers; the
-// store is the only data source. A user is always the (acct, user)
+// store is the only data source. a user is always the (acct, user)
 // pair — the bare name can exist under several accounts.
 import type { ServerContext } from '../runtime/context.ts';
 
@@ -21,8 +21,8 @@ import {
 } from '../store/tables/users.ts';
 
 // ---------- store readers ----------
-// The users/profiles read side queries the store's profiles and users
-// tables. A missing store reads as an empty set; seq order keeps the
+// the users/profiles read side queries the store's profiles and users
+// tables. a missing store reads as an empty set; seq order keeps the
 // row order.
 
 // readProfiles returns all profile rows in seq order, one user's
@@ -33,7 +33,9 @@ export const readProfiles = (
   user?: string,
 ): ProfileRow[] => {
   return (
-    readStore(ctx.dataDb, (db) => listProfileRows(db, account, user)) ?? []
+    readStore(ctx.dataDb, (database) =>
+      listProfileRows(database, account, user),
+    ) ?? []
   );
 };
 
@@ -45,8 +47,9 @@ export const readProfileRow = (
   profile: string,
 ): ProfileRow | null => {
   return (
-    readStore(ctx.dataDb, (db) => getProfileRow(db, account, user, profile)) ??
-    null
+    readStore(ctx.dataDb, (database) =>
+      getProfileRow(database, account, user, profile),
+    ) ?? null
   );
 };
 
@@ -59,7 +62,7 @@ export interface ProfileRef {
 
 // profileRefsOf returns the (acct, user, profile) triples of the given
 // rows in seq order, keeping only rows where all fields are non-empty.
-// The writers validate non-empty, so a canonical store never carries
+// the writers validate non-empty, so a canonical store never carries
 // an empty one.
 export const profileRefsOf = (rows: readonly ProfileRow[]): ProfileRef[] => {
   return rows
@@ -93,7 +96,7 @@ export const readAccountUserNames = (
 };
 
 // requireUser checks the pair exists in the store's users table:
-// a missing pair throws 'not-found'. Argument shapes are not validated
+// a missing pair throws 'not-found'. argument shapes are not validated
 // here — a bad shape simply misses the lookup and reads as not-found;
 // commands that want 'invalid' check the shapes themselves.
 export const requireUser = (
@@ -102,8 +105,10 @@ export const requireUser = (
   user: string,
 ): { acct: string; user: string } => {
   const exists =
-    readStore(ctx.dataDb, (db) => getUserRow(db, account, user) !== null) ??
-    false;
+    readStore(
+      ctx.dataDb,
+      (database) => getUserRow(database, account, user) !== null,
+    ) ?? false;
   if (!exists) {
     throw new NxdError(
       'not-found',
@@ -114,8 +119,8 @@ export const requireUser = (
 };
 
 // ---------- typed read functions ----------
-// The show-* commands' data as plain objects: no io, no exit codes;
-// failures are NxdError/ExecError. The data comes from the store's
+// the show-* commands' data as plain objects: no io, no exit codes;
+// failures are NxdError/ExecError. the data comes from the store's
 // profiles table and limits table.
 
 export interface ListedRow {
@@ -180,7 +185,7 @@ export const getUser = (
 };
 
 // listAccountUsers is the account's users list: one UserDetails per
-// user with all profiles nested, in first-seen store order. Throws
+// user with all profiles nested, in first-seen store order. throws
 // 'invalid' for a bad id shape and 'not-found' for an unknown account.
 export const listAccountUsers = (
   ctx: ServerContext,
@@ -190,7 +195,8 @@ export const listAccountUsers = (
     throw new NxdError('invalid', `invalid account ID: ${account}`);
   }
   const accountRow =
-    readStore(ctx.dataDb, (db) => getAccountRow(db, account)) ?? null;
+    readStore(ctx.dataDb, (database) => getAccountRow(database, account)) ??
+    null;
   if (accountRow === null) {
     throw new NxdError('not-found', `unknown account: ${account}`);
   }

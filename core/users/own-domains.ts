@@ -1,6 +1,6 @@
 // core/users/own-domains.ts — the own-domain rules: resolving an
 // "<account> <user> <profile|all>" or "@<account>" target, listing
-// a level's rules, and the write side. An own_domains row is keyed
+// a level's rules, and the write side. an own_domains row is keyed
 // by (level, acct, user, profile) with '' for unused components;
 // the publish path rebuilds users.cdb about a second after each
 // write. Typed: resolveOwnTarget takes an OwnTargetSpec and throws
@@ -24,6 +24,7 @@ import {
   insertOwnDomainRow,
   listOwnDomainRows,
   type OwnDomainKey,
+  type OwnDomainRow,
 } from '../store/tables/own-domains.ts';
 import { readProfileRow, requireUser } from './users.ts';
 
@@ -37,7 +38,7 @@ export interface OwnTarget {
   user: string; // '' unless level is 'user' or 'profile'
 }
 
-// The argument pair the domain commands resolve: an account id, or an
+// the argument pair the domain commands resolve: an account id, or an
 // account + user + profile/'all' triple. parseOwnTargetArgs builds it
 // from argv; resolveOwnTarget checks the names and the existence.
 export type OwnTargetSpec =
@@ -45,7 +46,7 @@ export type OwnTargetSpec =
 
 // parseOwnTargetArgs reads the leading target arguments every
 // own-domain command takes: '@<account>' consumes one argument, the
-// '<account> <user> <profile|all>' shape consumes three. It throws
+// '<account> <user> <profile|all>' shape consumes three. it throws
 // 'usage' when the target arguments are missing; the command passes
 // its usage text and checks the arguments that follow the target.
 export const parseOwnTargetArgs = (
@@ -68,20 +69,12 @@ export const parseOwnTargetArgs = (
 };
 
 // resolveOwnTarget throws NxdError — 'invalid' for a bad or ambiguous
-// name, 'not-found' for an unknown account, user or profile. The
+// name, 'not-found' for an unknown account, user or profile. the
 // argument-count usage checks stay in the commands.
 export const resolveOwnTarget = (
   ctx: ServerContext,
   spec: OwnTargetSpec,
 ): OwnTarget => {
-  const target: OwnTarget = {
-    acct: '',
-    label: '',
-    level: 'user',
-    profile: '',
-    user: '',
-  };
-
   if ('acct' in spec) {
     const account = spec.acct;
     if (!isValidName(account)) {
@@ -92,10 +85,13 @@ export const resolveOwnTarget = (
       throw new NxdError('not-found', `unknown account: ${account}`);
     }
 
-    target.level = 'account';
-    target.acct = account;
-    target.label = `@${account}`;
-    return target;
+    return {
+      acct: account,
+      label: `@${account}`,
+      level: 'account',
+      profile: '',
+      user: '',
+    };
   }
 
   const account = spec.account;
@@ -103,28 +99,33 @@ export const resolveOwnTarget = (
   const profile = spec.profile;
 
   if (profile === 'all') {
-    target.level = 'user';
-    target.label = `${userKey(account, user)} (all profiles)`;
-  } else {
-    if (!isValidName(profile)) {
-      throw new NxdError('invalid', `invalid name: ${profile}`);
-    }
-
-    if (readProfileRow(ctx, account, user, profile) === null) {
-      throw new NxdError(
-        'not-found',
-        `profile not found: ${profileKey(account, user, profile)}`,
-      );
-    }
-
-    target.level = 'profile';
-    target.profile = profile;
-    target.label = profileKey(account, user, profile);
+    return {
+      acct: account,
+      label: `${userKey(account, user)} (all profiles)`,
+      level: 'user',
+      profile: '',
+      user,
+    };
   }
 
-  target.acct = account;
-  target.user = user;
-  return target;
+  if (!isValidName(profile)) {
+    throw new NxdError('invalid', `invalid name: ${profile}`);
+  }
+
+  if (readProfileRow(ctx, account, user, profile) === null) {
+    throw new NxdError(
+      'not-found',
+      `profile not found: ${profileKey(account, user, profile)}`,
+    );
+  }
+
+  return {
+    acct: account,
+    label: profileKey(account, user, profile),
+    level: 'profile',
+    profile,
+    user,
+  };
 };
 
 // requireOwnDomain parses the domain argument every write command
@@ -165,17 +166,21 @@ export const ownDomainKey = (target: OwnTarget): OwnDomainKey => {
   }
 };
 
+const ownDomainKindOrder = (kind: OwnDomainRow['kind']): number => {
+  return kind === 'regex' ? 0 : 1;
+};
+
 // listOwnDomains returns the level's allow/deny rows as
 // "action domain" lines — a regex-kind row prints its stored bare
-// name as "*.name". Sort order: allow before deny, regex before exact
+// name as "*.name". sort order: allow before deny, regex before exact
 // (the '(\.|^)name$' pattern text sorts before every bare name), then
-// name. A missing store reads as an empty list.
+// name. a missing store reads as an empty list.
 export const listOwnDomains = (
   ctx: ServerContext,
   key: OwnDomainKey,
 ): string[] => {
   const rows = (
-    readStore(ctx.dataDb, (db) => listOwnDomainRows(db)) ?? []
+    readStore(ctx.dataDb, (database) => listOwnDomainRows(database)) ?? []
   ).filter(
     (rule) =>
       rule.level === key.level &&
@@ -187,7 +192,7 @@ export const listOwnDomains = (
   rows.sort(
     (first, second) =>
       first.action.localeCompare(second.action) ||
-      (first.kind === 'regex' ? 0 : 1) - (second.kind === 'regex' ? 0 : 1) ||
+      ownDomainKindOrder(first.kind) - ownDomainKindOrder(second.kind) ||
       first.name.localeCompare(second.name),
   );
 
@@ -200,14 +205,14 @@ export const listOwnDomains = (
 
 export type OwnAction = 'allow' | 'deny';
 
-// How the cap counts: profile rules count both actions together, user
+// how the cap counts: profile rules count both actions together, user
 // and account rules count per action.
 const MAX_OWN_RULES = 200;
 const PER_ACTION_LEVELS: ReadonlySet<OwnLevel> = new Set(['account', 'user']);
 
 // addOwnDomain runs the cap check and the insert in the same
 // writeStore transaction — hitting the limit rolls back before audit
-// or publish. The comment 'own' marks CLI-made rules; imported admin
+// or publish. the comment 'own' marks CLI-made rules; imported admin
 // rules keep their own reason text.
 export const addOwnDomain = async (
   ctx: ServerContext,
@@ -220,16 +225,16 @@ export const addOwnDomain = async (
 
   return writeStore(
     ctx,
-    (db) => {
+    (database) => {
       const ruleCount = countOwnDomainRows(
-        db,
+        database,
         key,
         undefined,
         undefined,
         PER_ACTION_LEVELS.has(key.level) ? action : undefined,
       );
 
-      if (!(ruleCount < MAX_OWN_RULES)) {
+      if (ruleCount >= MAX_OWN_RULES) {
         throw new NxdError(
           'limit',
           `rule limit reached (${MAX_OWN_RULES}) for ${target.label}`,
@@ -237,7 +242,7 @@ export const addOwnDomain = async (
       }
 
       return (
-        insertOwnDomainRow(db, {
+        insertOwnDomainRow(database, {
           acct: key.acct,
           action,
           comment: 'own',
@@ -256,7 +261,7 @@ export const addOwnDomain = async (
 };
 
 // deleteOwnDomain returns false when the level has no matching rule —
-// a missing store reads as "no rule". Both actions of the name+kind
+// a missing store reads as "no rule". both actions of the name+kind
 // go in one transaction; the audit writes only when rows actually
 // went.
 export const deleteOwnDomain = async (
@@ -266,8 +271,8 @@ export const deleteOwnDomain = async (
 ): Promise<boolean> => {
   const key = ownDomainKey(target);
 
-  const ruleCount = readStore(ctx.dataDb, (db) =>
-    countOwnDomainRows(db, key, domain.name, domain.kind),
+  const ruleCount = readStore(ctx.dataDb, (database) =>
+    countOwnDomainRows(database, key, domain.name, domain.kind),
   );
   if (ruleCount === null || ruleCount === 0) {
     return false;
@@ -276,7 +281,8 @@ export const deleteOwnDomain = async (
   const shown = formatOwnDomain(domain.kind, domain.name);
   const removed = await writeStore(
     ctx,
-    (db) => deleteOwnDomainRows(db, key, domain.name, domain.kind) > 0,
+    (database) =>
+      deleteOwnDomainRows(database, key, domain.name, domain.kind) > 0,
     {
       audit: `own-domain del ${key.level} ${key.acct} ${key.user} ${key.profile} ${shown}`,
     },

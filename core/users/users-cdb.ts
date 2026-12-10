@@ -1,13 +1,13 @@
 // core/users/users-cdb.ts — build users.cdb entries from the store:
 // one v1 user record per profile, keyed by the SNI credential (DoH
 // and DoT) and by the `u/<acct>/<user>/<profile>` alias dnsdist.conf's
-// BINDS table uses for subnet binds. The record carries the profile's
+// BINDS table uses for subnet binds. the record carries the profile's
 // blocklist categories, the per-user and per-account qps limits, the
 // debug expiry, the stats and threat-log flags and the own-domain
-// rules. Own-domain merge: user and account rows hit every profile
+// rules. own-domain merge: user and account rows hit every profile
 // of the target, but their allows reach only default and ads (kids
 // and threat never inherit a parent's allow); profile rows hit their
-// own profile; an allow beats a deny on name+kind. The optional
+// own profile; an allow beats a deny on name+kind. the optional
 // globalAllow list (nxd-whitelist, core/lists/whitelist.ts) seeds
 // every record's merge — it reaches kids and threat too.
 import type { DatabaseSync } from 'node:sqlite';
@@ -25,7 +25,7 @@ import { formatLimitRowKey, listLimitRows } from '../store/tables/limits.ts';
 import { listOwnDomainRows } from '../store/tables/own-domains.ts';
 import { listProfileRows } from '../store/tables/users.ts';
 
-// Allows inherited from the user or account level only reach these
+// allows inherited from the user or account level only reach these
 // profiles.
 const INHERIT_ALLOW_PROFILES = new Set(['ads', 'default']);
 
@@ -48,11 +48,11 @@ const ruleApplies = (profile: ProfileRow, rule: OwnDomainRow): boolean => {
         rule.profile === profile.profile
       );
     default:
-      // A level the code does not know (a stale row) never applies.
+      // a level the code does not know (a stale row) never applies.
       return false;
   }
 
-  // At the account and user level, denies hit every profile of the
+  // at the account and user level, denies hit every profile of the
   // target while allows hit only default and ads.
   return rule.action === 'deny' || INHERIT_ALLOW_PROFILES.has(profile.profile);
 };
@@ -64,7 +64,7 @@ const mergeOwnRules = (
 ): OwnDomainRule[] => {
   const merged = new Map<string, OwnDomainRule>();
 
-  // The global allows (nxd-whitelist) seed the merge first: they
+  // the global allows (nxd-whitelist) seed the merge first: they
   // reach every profile, and an allow already in the map is never
   // overwritten below.
   for (const rule of globalAllow) {
@@ -93,31 +93,39 @@ const mergeOwnRules = (
 };
 
 const parseQpsLimit = (value: string | undefined): number => {
-  const parsed = value === undefined ? 0 : Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+  if (value === undefined) {
+    return 0;
+  }
+
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return 0;
+  }
+
+  return Math.floor(parsed);
 };
 
 export const buildUsersCdbEntries = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   globalAllow: readonly OwnDomainRule[] = [],
 ): { entries: CdbEntry[]; keys: number } => {
   const limits = new Map(
-    listLimitRows(db).map((limitRow) => [
+    listLimitRows(database).map((limitRow) => [
       formatLimitRowKey(limitRow),
       limitRow.value,
     ]),
   );
 
   const debug = new Map<string, number>();
-  for (const debugRow of listDebugRows(db)) {
-    // Rows come in seq order, so the last row for a user wins.
+  for (const debugRow of listDebugRows(database)) {
+    // rows come in seq order, so the last row for a user wins.
     debug.set(
       userKey(debugRow.acct, debugRow.user),
       Number(debugRow.epoch) || 0,
     );
   }
 
-  const ownDomainRows = listOwnDomainRows(db);
+  const ownDomainRows = listOwnDomainRows(database);
   const entries: CdbEntry[] = [];
   const seen = new Set<string>(); // hex keys — a collision between a sni and a u-alias keeps the first
   const push = (key: Buffer, value: Buffer): void => {
@@ -129,7 +137,7 @@ export const buildUsersCdbEntries = (
     entries.push({ key, value });
   };
 
-  for (const profile of listProfileRows(db)) {
+  for (const profile of listProfileRows(database)) {
     const record: UserRecord = {
       accountLimit: parseQpsLimit(limits.get(`@${profile.acct}`)),
       acct: profile.acct,
