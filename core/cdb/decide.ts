@@ -1,9 +1,9 @@
-// The bundle's domain decision, defined once for every consumer: the
+// the bundle's domain decision, defined once for every consumer: the
 // why command and the dnsdist lookup step answer "would the bundle
-// block this name for this profile" with the same logic. The lookups
+// block this name for this profile" with the same logic. the lookups
 // mirror dnsdist: an exact-name blocklist hit unions both mask bytes,
 // else the nearest listed ancestor's "and below" byte decides; own
-// rules match as stored (canonical lowercase names). Allow wins over
+// rules match as stored (canonical lowercase names). allow wins over
 // deny, and deny wins over the blocklist.
 import type { ListCategory } from '../store/tables/lists.ts';
 import type { ProfileRow } from '../store/tables/users.ts';
@@ -23,7 +23,7 @@ import {
 // hit contributes both bytes (the name itself is listed, and everything
 // below it); a miss walks the proper ancestors parent-first and takes
 // the first hit's below byte only — an ancestor's exact byte never
-// reaches a descendant. If nothing hits, the result is 0. This is the
+// reaches a descendant. if nothing hits, the result is 0. this is the
 // same lookup order dnsdist uses: first the full query name, then its
 // suffixes.
 export const lookupBlocklistMask = (cdb: CdbImage, name: string): number => {
@@ -46,9 +46,9 @@ export const lookupBlocklistMask = (cdb: CdbImage, name: string): number => {
   }
 };
 
-// The record's own rules matching `name`: below=false is the exact
+// the record's own rules matching `name`: below=false is the exact
 // kind (name only), below=true the regex kind ((\.|^)name$ — the name
-// and everything under it). Names compare exactly as stored — callers
+// and everything under it). names compare exactly as stored — callers
 // pass the canonical lowercase form.
 export const findMatchingOwnRules = (
   rules: readonly OwnDomainRule[],
@@ -111,10 +111,10 @@ export const decideDomainAccess = (
   };
 };
 
-// The users.cdb record for one store profile row, looked up by the SNI
-// key — the DoH credential. The decoded record must name the same
+// the users.cdb record for one store profile row, looked up by the SNI
+// key — the DoH credential. the decoded record must name the same
 // acct+user+profile — a key collision keeps the first record, so a
-// mismatch means this row's key was taken. No usable record means
+// mismatch means this row's key was taken. no usable record means
 // null; the caller decides whether to report it.
 export const lookupUserRecord = (
   usersCdb: CdbImage,

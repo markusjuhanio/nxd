@@ -47,7 +47,11 @@ export const readIfExists = (path: string): string | null => {
 
 // writes through a hidden temporary file in the same directory, then renames
 // it so readers never see a partial file.
-export const atomicWrite = (path: string, data: string, mode: number): void => {
+export const atomicWrite = (
+  path: string,
+  data: string | Uint8Array,
+  mode: number,
+): void => {
   const temporaryPath = join(
     dirname(path),
     `.${basename(path)}.${randomBytes(6).toString('hex')}`,

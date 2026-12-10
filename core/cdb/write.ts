@@ -1,4 +1,4 @@
-// Build a constant cdb image (https://cdb.cr.yp.to/format.html):
+// build a constant cdb image (https://cdb.cr.yp.to/format.html):
 // 2048-byte header of 256 position/length pairs, sequential records,
 // then 256 linear-probed hash tables. dnsdist reads these via
 // newCDBKVStore (tinycdb); commands/system/cdb-fixture.ts and the
@@ -10,12 +10,12 @@ import {
   openSync,
   renameSync,
   unlinkSync,
-  writeFileSync,
   writeSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import { NxdError } from '../runtime/errors.ts';
+import { atomicWrite } from '../runtime/fsx.ts';
 
 export interface CdbEntry {
   key: Uint8Array;
@@ -42,7 +42,7 @@ const TABLES = 256;
 const SLOTS_PER_RECORD = 2;
 const MIN_TABLE_SLOTS = 1;
 
-// Exported for core/cdb/read.ts — the reader probes with the same hash.
+// exported for core/cdb/read.ts — the reader probes with the same hash.
 export const hashCdbKey = (key: Uint8Array): number => {
   // cdb hash = ((hash << 5) + hash) ^ byte, seeded with 5381 — djb2-xor over raw key bytes
   let hash = 5381;
@@ -144,12 +144,12 @@ export const buildCdbImage = (entries: readonly CdbEntry[]): Buffer => {
   return image;
 };
 
-// Streaming version for the bundle generator: blocklist.cdb holds
+// streaming version for the bundle generator: blocklist.cdb holds
 // ~3 million records — too many for one Buffer plus the entry copies.
-// Records stream to the file in chunks while (key hash, record
+// records stream to the file in chunks while (key hash, record
 // position) pairs collect in typed arrays (~24 MB at 3 M records);
 // the 256 tables follow, then the header is written back over the
-// reserved 2048 bytes. The image is byte-identical to buildCdbImage's,
+// reserved 2048 bytes. the image is byte-identical to buildCdbImage's,
 // but keys are NOT deduplicated (the sorted merge input is already
 // unique; a duplicate check would need every key held in memory) and
 // the iterable is consumed lazily so the generator's temp storage is
@@ -284,29 +284,13 @@ export const writeCdbImageStream = (
   }
 };
 
-// atomic replace like core/runtime/fsx.ts atomicWrite, but binary: the
-// temporary file is renamed over the target so a reader reopening by path
-// never sees a half-written cdb
+// atomic replace through the shared fsx helper: the temporary file is
+// renamed over the target so a reader reopening by path never sees a
+// half-written cdb
 export const writeCdbImage = (
   path: string,
   entries: readonly CdbEntry[],
   mode = 0o644,
 ): void => {
-  const image = buildCdbImage(entries);
-  const temporaryPath = join(
-    dirname(path),
-    `.${basename(path)}.${randomBytes(6).toString('hex')}`,
-  );
-  try {
-    writeFileSync(temporaryPath, image);
-    chmodSync(temporaryPath, mode);
-    renameSync(temporaryPath, path);
-  } catch (error) {
-    try {
-      unlinkSync(temporaryPath);
-    } catch {
-      /* already gone */
-    }
-    throw error;
-  }
+  atomicWrite(path, buildCdbImage(entries), mode);
 };

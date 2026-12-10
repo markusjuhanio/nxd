@@ -1,12 +1,12 @@
-// Versioned bundle publishing: every store write rebuilds users.cdb,
+// versioned bundle publishing: every store write rebuilds users.cdb,
 // every non-empty lists-update rebuilds blocklist.cdb, and
 // bundle-build rebuilds both — all three funnel through publishBundle,
 // which lands a new <bundleDir>/v<n>/ atomically: files install into a
 // staging dir, each .cdb is verified by reading it back (structure,
 // record count, sampled keys), MANIFEST lists the sha256s, the staging
 // dir renames to v<n>, and `current` flips via a temp symlink rename.
-// Unchanged inputs produce no version; unchanged siblings ride along
-// as hard links; only the newest three versions are kept. Readers open
+// unchanged inputs produce no version; unchanged siblings ride along
+// as hard links; only the newest three versions are kept. readers open
 // the live files through openCurrentCdb.
 import { createHash, randomBytes } from 'node:crypto';
 import {
@@ -26,6 +26,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { CdbImage } from './read.ts';
 import type { CdbEntry } from './write.ts';
 
+import { installDnsdistOwnedFile } from '../dnsdist/dnsdist.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
@@ -102,25 +103,32 @@ const runInstallCommand = async (
   });
 };
 
+const installBundleDirectory = async (
+  context: ServerContext,
+  directoryPath: string,
+): Promise<void> => {
+  await runInstallCommand(context, [
+    '-d',
+    '-m',
+    '750',
+    '-o',
+    'root',
+    '-g',
+    '_dnsdist',
+    directoryPath,
+  ]);
+};
+
 export const publishBundle = async (
   context: ServerContext,
   files: BundleFile[],
   probes: BundleProbe[],
 ): Promise<BundleResult> => {
-  // Create the bundle root only when it is missing. An unchanged publish
+  // create the bundle root only when it is missing. an unchanged publish
   // still hashes every supplied file, but creates no staging directory
   // and no new version.
   if (!existsSync(context.bundleDir)) {
-    await runInstallCommand(context, [
-      '-d',
-      '-m',
-      '750',
-      '-o',
-      'root',
-      '-g',
-      '_dnsdist',
-      context.bundleDir,
-    ]);
+    await installBundleDirectory(context, context.bundleDir);
   }
   // one publisher at a time: without the lock, the .build-* sweep below
   // could delete another publish's staging directory while it is in use
@@ -137,7 +145,7 @@ const publishBundleLocked = async (
   files: BundleFile[],
   probes: BundleProbe[],
 ): Promise<BundleResult> => {
-  // Remove crash leftovers from a previous publish. This is safe under
+  // remove crash leftovers from a previous publish. this is safe under
   // the lock: only a live `current` matters. `.build-*` holds staged
   // files, `.manifest-*` the written manifest, and `.current-*` the
   // temporary symlink.
@@ -182,7 +190,7 @@ const publishBundleLocked = async (
       version = Number(versionMatch[1]) + 1;
     }
   }
-  // The version's file set is the supplied names plus the names current
+  // the version's file set is the supplied names plus the names current
   // already has: a users.cdb-only refresh hard-links blocklist.cdb into
   // the new version.
   const names = new Set<string>([
@@ -204,45 +212,31 @@ const publishBundleLocked = async (
   const versionDir = `v${version}`;
   const versionPath = join(context.bundleDir, versionDir);
   try {
-    await runInstallCommand(context, [
-      '-d',
-      '-m',
-      '750',
-      '-o',
-      'root',
-      '-g',
-      '_dnsdist',
-      staging,
-    ]);
+    await installBundleDirectory(context, staging);
 
     // install each file: copy supplied files and hard-link the rest
     for (const name of memberNames) {
       const destinationPath = join(staging, name);
       const suppliedFile = byName.get(name);
       if (suppliedFile !== undefined) {
-        await runInstallCommand(context, [
-          '-m',
-          '640',
-          '-o',
-          'root',
-          '-g',
-          '_dnsdist',
+        await installDnsdistOwnedFile(
+          context,
           suppliedFile.path,
           destinationPath,
-        ]);
+        );
         unlinkSync(suppliedFile.path); // the caller's build copy is consumed
       } else {
         linkSync(join(context.bundleDir, CURRENT, name), destinationPath);
       }
     }
-    // Read every member's sha from the staged copy. Even a carried-over
+    // read every member's sha from the staged copy. even a carried-over
     // file is hashed again; the old MANIFEST's checksum is not trusted.
     const manifestFiles: ManifestFile[] = memberNames.map((name) => ({
       name,
       sha: computeFileSha256(join(staging, name)),
     }));
-    // Verify before writing MANIFEST: read every .cdb back. A probed file
-    // must also match its record count and the sampled keys. A carried-over
+    // verify before writing MANIFEST: read every .cdb back. a probed file
+    // must also match its record count and the sampled keys. a carried-over
     // file was verified when it was installed, so only its structure is
     // checked here.
     const probeByName = new Map(probes.map((probe) => [probe.name, probe]));
@@ -255,16 +249,15 @@ const publishBundleLocked = async (
       if (probe === undefined) {
         continue;
       }
-      const recordIterator = iterateCdbRecords(cdb);
-      let step = recordIterator.next();
-      while (!step.done) {
-        step = recordIterator.next();
-      }
+      const recordCount = iterateCdbRecords(cdb).reduce(
+        (count) => count + 1,
+        0,
+      );
 
-      if (step.value !== probe.records) {
+      if (recordCount !== probe.records) {
         throw new NxdError(
           'failed',
-          `bundle verify failed: ${name} has ${step.value} records, expected ${probe.records}`,
+          `bundle verify failed: ${name} has ${recordCount} records, expected ${probe.records}`,
         );
       }
       for (const sample of probe.samples) {
@@ -285,16 +278,11 @@ const publishBundleLocked = async (
       { mode: 0o644 },
     );
 
-    await runInstallCommand(context, [
-      '-m',
-      '640',
-      '-o',
-      'root',
-      '-g',
-      '_dnsdist',
+    await installDnsdistOwnedFile(
+      context,
       temporaryManifestPath,
       join(staging, MANIFEST),
-    ]);
+    );
     unlinkSync(temporaryManifestPath);
 
     // publish: staging becomes v<n>, then `current` flips to it
@@ -304,14 +292,14 @@ const publishBundleLocked = async (
 
     // keep the newest three — current always points at the newest, so
     // the live version is never pruned
-    const versions = readdirSync(context.bundleDir)
-      .map((entryName) => /^v(\d+)$/.exec(entryName))
-      .filter(
-        (versionMatch): versionMatch is RegExpExecArray =>
-          versionMatch !== null,
-      )
-      .map((versionMatch) => Number(versionMatch[1]))
-      .sort((leftVersion, rightVersion) => rightVersion - leftVersion);
+    const versions: number[] = [];
+    for (const entryName of readdirSync(context.bundleDir)) {
+      const versionMatch = /^v(\d+)$/.exec(entryName);
+      if (versionMatch !== null) {
+        versions.push(Number(versionMatch[1]));
+      }
+    }
+    versions.sort((leftVersion, rightVersion) => rightVersion - leftVersion);
     for (const versionNumber of versions.slice(KEEP_VERSIONS)) {
       rmSync(join(context.bundleDir, `v${versionNumber}`), {
         force: true,
@@ -328,8 +316,8 @@ const publishBundleLocked = async (
   return { status: 'published', version };
 };
 
-// The read side: open the live <name> under `current` for the
-// why/inspect commands and the dnsdist lookups. A missing file or a
+// the read side: open the live <name> under `current` for the
+// why/inspect commands and the dnsdist lookups. a missing file or a
 // dangling `current` is 'not-found' — the bundle was never published or
 // was removed; a corrupt image still throws parseCdbImage's 'invalid'.
 export const openCurrentCdb = (
@@ -346,7 +334,7 @@ export const openCurrentCdb = (
   return parseCdbImage(image);
 };
 
-// The live bundle's version for reports (check's Bundle row): null
+// the live bundle's version for reports (check's Bundle row): null
 // when no MANIFEST exists — files may still have been copied there
 // by hand.
 export const readCurrentBundleVersion = (

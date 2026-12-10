@@ -1,5 +1,5 @@
-// core/dnsdist/dnsdist.ts — dnsdist service control and the owned-file
-// install shared by the certificate sync and `_ip` limit commands.
+// core/dnsdist/dnsdist.ts — dnsdist service control and certificate
+// sync, plus the dnsdist-owned file installer shared by bundle publishing.
 import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 

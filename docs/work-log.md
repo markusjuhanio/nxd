@@ -1,3 +1,50 @@
+## [2026-12-10 11:34] [nxd] [main] core boring batch 10 — cdb build and decisions
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 10 covers `core/cdb/write.ts`, `core/cdb/bundle.ts`, `core/cdb/decide.ts`, plus the shared file helper and installer contracts they now reuse.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-10-cdb-build-decisions.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-10-cdb-build-decisions.md) — owner pre-approved implementation; Complexity 5 with independent plan review rounds 1-3; `check-plan.sh` prints `plan ok`.
+- Widen the shared atomic writer for binary data, reuse the existing dnsdist-owned installer for bundle files, keep one directory-install helper, and flatten record counting and version pruning.
+- Strict TypeScript typing stays; no `any` drift and no cdb byte, bundle layout, manifest, verification, pruning, lock, decision, error, output, export, path, or format change.
+
+**Walkthrough Summary**:
+- `atomicWrite` now accepts `string | Uint8Array`; `writeCdbImage` uses it instead of keeping a second binary copy of the same temporary-write logic.
+- `publishBundle` reuses `installDnsdistOwnedFile` for supplied files and MANIFEST, and uses one local helper for the two bundle directory installs.
+- Bundle verification counts records with iterator `reduce`; version pruning uses a plain loop before the same descending sort.
+- 27 plain-English comments were lowercased across the cdb files; the dnsdist header now names bundle publishing as an installer caller.
+- Matching KI rows now describe the widened atomic writer and the shared installer accurately.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: plan review round 3 no findings — `.agents/reports/plan-review-core-boring-batch-10.md` this session.
+- Verified: `node --check` clean on all changed source files — command output this session.
+- Verified: focused tests pass 51/51 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 10
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/cdb/{bundle,decide,write}.ts, core/dnsdist/dnsdist.ts, core/runtime/fsx.ts, docs/ki/core/01-shared-core.md, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-10-cdb-build-decisions.md
+**Git Context**: `d8a6cb8` clean cdb format comments (head before this batch)
+**Cycle**: Started 2026-12-10 10:39; Finished -; Plan rounds 3; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-10 10:39] [nxd] [main] core boring batch 9 — cdb format
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 9 covers `core/cdb/names.ts`, `core/cdb/records.ts` and `core/cdb/read.ts`.
