@@ -355,7 +355,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main`-haara k
 
 * `esimerkki.fi` = vain tämä nimi, `*.esimerkki.fi` = nimi ja kaikki alinimet.
 
-* Säännöt elävät SQLite-tietokannan `own_domains`-taulussa, josta `dnsdist` tekee päätöksensä (kirjoitus tulee voimaan noin sekunnissa, kun `users.cdb` päivittyy).
+* Säännöt sijaitsevat SQLite-tietokannan `own_domains`-taulussa, josta `dnsdist` tekee päätöksensä (kirjoitus tulee voimaan noin sekunnissa, kun `users.cdb` päivittyy).
 
 ### Estolistojen päivitys (`lists-update`)
 

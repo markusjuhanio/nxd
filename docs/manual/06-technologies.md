@@ -372,7 +372,7 @@ Jokaisen osan avaintenvaihto ja paluu edelliseen tilaan on koottu tähän:
 
 - **SSH.** Palvelimen `KexAlgorithms`-rajoitusta ei ole vielä asetettu — se odottaa, kunnes pääsyn palautus on varmistettu. Rajoitetta asetettaessa pidä yksi istunto auki ja testaa toinen yhteys ennen sulkemista. Asiakkaan korjaus on yksi rivi `~/.ssh/config`-tiedostossa (*SSH*-osio yllä).
 
-- **Yleinen paluu.** Mikä tahansa asetusmuutos palautuu myös deployoimalla edellinen testattu tagi: `deploy <tag>`.
+- **Yleinen paluu.** Mikä tahansa asetusmuutos palautuu myös palauttamalla edellinen testattu tagi: `deploy <tag>`.
 
 ### Mikä muuttuu käytännössä?
 
