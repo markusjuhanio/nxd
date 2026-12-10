@@ -1,6 +1,6 @@
 // core/checks/since.ts — the reporting-window start: the later of
 // 24 h ago and the last reset (/etc/check-reset, written by
-// reset-logs). Also the one home of the kernel-log window fetch and
+// reset-logs). also the one home of the kernel-log window fetch and
 // the reset writer.
 import { writeFileSync } from 'node:fs';
 
@@ -41,7 +41,7 @@ export const readCheckWindowStart = (
 };
 
 // journalctl _TRANSPORT=kernel --since <window.startDateText> — the
-// one home for the kernel/firewall log window every check reads. A
+// one home for the kernel/firewall log window every check reads. a
 // failed run throws ExecError; callers decide whether to degrade to an
 // empty window.
 export const readKernelJournalLines = async (
@@ -64,7 +64,7 @@ export const readKernelJournalLines = async (
 };
 
 // the window both reports share: the start plus the kernel journal
-// over it. A dead journalctl degrades to an empty window.
+// over it. a dead journalctl degrades to an empty window.
 export const readCheckWindow = async (
   context: ServerContext,
   nowMilliseconds: number,

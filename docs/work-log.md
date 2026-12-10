@@ -1,3 +1,42 @@
+## [2026-12-10 13:37] [nxd] [main] core boring batch 20 — check files and status
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 20 covers `core/checks/files.ts`, `core/checks/lists.ts`, `core/checks/since.ts` and `core/checks/status.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-20-check-files-status.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-20-check-files-status.md) — owner pre-approved implementation; Complexity 2, plan review skipped per the Complexity 1-3 rule with the agent checklist run; `check-plan.sh` prints `plan ok`.
+- Flatten the `parseSnapshotText` value extraction, rename one `readStore` callback parameter, and lowercase plain-English comments; snapshots, diffs, journal windows, and status parsing stay unchanged.
+- Strict TypeScript typing stays; no `any` drift and no behavior change.
+
+**Walkthrough Summary**:
+- `core/checks/files.ts` `parseSnapshotText` now computes `rest`, `secondTabIndex`, and `value` as flat statements — identical `{key, value}` output for every line shape (same proven pattern as B17's `parseRateLimitEntries`).
+- `core/checks/lists.ts` `readListSourcesStatus` uses `database` instead of `db` inside the `readStore` callback.
+- Plain-English comments lowercased across `files.ts`, `lists.ts`, `since.ts`; `status.ts` verified already clean and untouched. `Files`, `Files-status`, `ExecError`, `TS`, `COUNT`, `FREE`, `KEY=value`, `_TRANSPORT=kernel`, and journalctl tokens keep real casing.
+- Change review round 1: no findings.
+- The roadmap completion-pass status now reads `B1-B20 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on the four batch files — command output this session.
+- Verified: focused tests pass 19/19 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 20
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/checks/{files,lists,since}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-20-check-files-status.md
+
 ## [2026-12-10 13:31] [nxd] [main] core boring batch 19 — check probes and machine data
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 19 covers `core/checks/machine.ts`, `core/checks/probes.ts`, `core/checks/ports.ts`, `core/checks/iptag.ts`, plus the shared `DOH_PROBE_QUERY` home in `core/pure/doh.ts` and its consumer `core/profiles/lifecycle.ts`.

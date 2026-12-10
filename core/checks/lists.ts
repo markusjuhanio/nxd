@@ -1,7 +1,7 @@
 // core/checks/lists.ts — the Lists row value for check/details:
 // per-source failed (last_error set) / stale (last_ok missing or
 // older than 12 h) / ok classification plus the live blocklist.cdb's
-// unique record count. A missing store reads as null.
+// unique record count. a missing store reads as null.
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -26,8 +26,8 @@ export const readListSourcesStatus = (
   context: ServerContext,
   nowSeconds: number,
 ): ListSourcesStatus | null => {
-  return readStore(context.dataDb, (db) => {
-    const rows = listListSourceRows(db);
+  return readStore(context.dataDb, (database) => {
+    const rows = listListSourceRows(database);
     let oldestFetchAgeSeconds: number | null = null;
     let badRowCount = 0;
     let failed = 0;

@@ -75,7 +75,7 @@ const createFileSnapshot = async (
 
 // the compare of baseline against current: the key is the path up to
 // the first tab, the value up to the second tab or end of line; a
-// later duplicate overwrites. The "added|changed|removed <key>" lines
+// later duplicate overwrites. the "added|changed|removed <key>" lines
 // come back sorted.
 export const diffFileSnapshots = (
   baselineText: string,
@@ -87,12 +87,9 @@ export const diffFileSnapshots = (
     for (const line of splitOutputLines(text)) {
       const firstTabIndex = line.indexOf('\t');
       const key = firstTabIndex < 0 ? line : line.slice(0, firstTabIndex);
-      let value = '';
-      if (firstTabIndex >= 0) {
-        const rest = line.slice(firstTabIndex + 1);
-        const secondTabIndex = rest.indexOf('\t');
-        value = secondTabIndex < 0 ? rest : rest.slice(0, secondTabIndex);
-      }
+      const rest = firstTabIndex < 0 ? '' : line.slice(firstTabIndex + 1);
+      const secondTabIndex = rest.indexOf('\t');
+      const value = secondTabIndex < 0 ? rest : rest.slice(0, secondTabIndex);
       map.set(key, value);
     }
 
@@ -120,7 +117,7 @@ export const diffFileSnapshots = (
 };
 
 // accept writes the baseline; check diffs against it and reports and
-// logs. The result carries the stdout-equivalent `text` (the
+// logs. the result carries the stdout-equivalent `text` (the
 // 'Files · …' block — the single writer every consumer reads), the
 // stderr-equivalent `diagnostics` in write order, and `crash` for a
 // mid-run exception — a crash only ever truncates the report; callers
@@ -135,8 +132,8 @@ export interface FileCheckResult {
   kind: 'accept' | 'changed' | 'no-baseline' | 'ok';
   text: string; // stdout-equivalent, possibly crash-truncated
 }
-// The one Files-status mapping the readers share — the value after
-// `Files · ` in `text` ('N changed' counts the change rows). Only the
+// the one Files-status mapping the readers share — the value after
+// `Files · ` in `text` ('N changed' counts the change rows). only the
 // `file-check` command prints `text` itself.
 export const formatFileCheckStatus = (result: FileCheckResult): string => {
   switch (result.kind) {
@@ -150,7 +147,7 @@ export const formatFileCheckStatus = (result: FileCheckResult): string => {
   }
 };
 
-// The stderr text the report readers forward: the collected
+// the stderr text the report readers forward: the collected
 // diagnostics plus one crash line when the run died mid-way.
 export const fileCheckStderr = (result: FileCheckResult): string => {
   return (
@@ -186,7 +183,7 @@ const writeFileCheckResult = async (
   // failures print stderr noise and the run continues — a mkdir
   // failure falls into the baseline check, a dead snapshot leaves
   // files.now truncated so every baseline entry diffs as "removed".
-  // The check/details callers get the same degraded output.
+  // the check/details callers get the same degraded output.
   const appendDiagnostic = (error: unknown): void => {
     result.diagnostics += `${error instanceof Error ? error.message : String(error)}\n`;
   };
@@ -243,7 +240,7 @@ const writeFileCheckResult = async (
   }
 
   // a failed files.now write that leaves no file behind reads as an
-  // empty diff → Files · OK. That only when the file is truly absent (a
+  // empty diff → Files · OK. that only when the file is truly absent (a
   // non-regular files.now reads as empty → all-removed; a stale regular
   // file diffs with its old content).
   let changes: string[];
