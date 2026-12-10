@@ -1,3 +1,49 @@
+## [2026-12-10 10:39] [nxd] [main] core boring batch 9 — cdb format
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 9 covers `core/cdb/names.ts`, `core/cdb/records.ts` and `core/cdb/read.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-9-cdb-format.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-9-cdb-format.md) — owner pre-approved implementation; Complexity 1 means no independent plan review; `check-plan.sh` prints `plan ok`.
+- These are low-level binary wire-format files and their structure is already explicit, so this batch only lowercases plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no cdb byte, wire, lookup, corruption, error, output, export, path, or format change.
+
+**Walkthrough Summary**:
+- No structural code edit was made; the wire-format parsing, encoding, probing, iteration, and tolerant header counting were already explicit.
+- 19 plain-English comments were lowercased across the three files.
+- DNS, cdb, Lua, file names, identifiers, byte-format labels, and technical names keep their real casing.
+- All cdb bytes, lookup behavior, corruption handling, error text, exported names, and return values stay untouched.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: the existing cdb tests cover wire names, user records, lookup, iteration, corruption, and header counts — `tests/core/cdb/` test files read this session.
+- Verified: `node --check` clean on all three batch files — command output this session.
+- Verified: focused tests pass 20/20 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 9
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/cdb/{names,records,read}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-9-cdb-format.md
+**Git Context**: `7fb345d` clarify store policy tables (head before this batch)
+**Cycle**: Started 2026-12-10 10:39; Finished -; Plan rounds 0 (Complexity 1, plan review skipped); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-10 06:39] [nxd] [main] core boring batch 8 — store policy tables
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 8 covers `core/store/tables/debug.ts`, `core/store/tables/limits.ts` and `core/store/tables/own-domains.ts`.

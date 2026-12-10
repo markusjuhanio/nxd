@@ -1,4 +1,4 @@
-// Read and verify cdb images: parseCdbImage validates the header's 256
+// read and verify cdb images: parseCdbImage validates the header's 256
 // table pointers, lookupCdbValue probes one key like tinycdb does and
 // iterateCdbRecords walks the record area — used to verify a bundle
 // version before it goes live; the dnsdist reader stays tinycdb.
@@ -16,8 +16,8 @@ export interface CdbImage {
 const HEADER_SIZE = 2048;
 const TABLES = 256;
 
-// Header pass: every table pointer must sit after the header and fit
-// inside the file. The record area runs from HEADER_SIZE to the first
+// header pass: every table pointer must sit after the header and fit
+// inside the file. the record area runs from HEADER_SIZE to the first
 // table — the smallest table position.
 export const parseCdbImage = (image: Buffer): CdbImage => {
   if (image.length < HEADER_SIZE) {
@@ -45,9 +45,9 @@ export const parseCdbImage = (image: Buffer): CdbImage => {
   return { image, recordsEnd, tables };
 };
 
-// The cdb probe hashes the key, starts at the table slot chosen by the hash,
+// the cdb probe hashes the key, starts at the table slot chosen by the hash,
 // and walks until an empty slot (miss) or a matching hash+key (hit).
-// Malformed slots throw — a verifier must report corruption instead of
+// malformed slots throw — a verifier must report corruption instead of
 // quietly returning a miss.
 export const lookupCdbValue = (
   cdb: CdbImage,
@@ -96,8 +96,8 @@ export const lookupCdbValue = (
   return null;
 };
 
-// Walk the record area sequentially — verification counts records and
-// samples keys this way. A torn or rewritten record throws.
+// walk the record area sequentially — verification counts records and
+// samples keys this way. a torn or rewritten record throws.
 export const iterateCdbRecords = function* iterateCdbRecords(
   cdb: CdbImage,
 ): Generator<{ key: Buffer; value: Buffer }, number> {
@@ -126,13 +126,13 @@ export const iterateCdbRecords = function* iterateCdbRecords(
   return recordCount;
 };
 
-// Count records from the 2048-byte header alone — reading only the
+// count records from the 2048-byte header alone — reading only the
 // header avoids opening a ~150 MB blocklist.cdb for the check `Lists`
-// row's domains figure. Our writer sizes every table to
+// row's domains figure. our writer sizes every table to
 // slotCount = max(1, records*2) (write.ts
 // SLOTS_PER_RECORD/MIN_TABLE_SLOTS), so the count is each table's
-// slotCount halved and summed; a slotCount-1 table contributes 0. Table
-// pointers get parseCdbImage's bounds checks. Returns null on a missing,
+// slotCount halved and summed; a slotCount-1 table contributes 0. table
+// pointers get parseCdbImage's bounds checks. returns null on a missing,
 // unreadable, short, or invalid file, in the same tolerant way as
 // readIfExists.
 export const readCdbRecordCount = (path: string): number | null => {

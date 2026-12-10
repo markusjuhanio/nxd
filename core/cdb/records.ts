@@ -1,15 +1,15 @@
-// The bundle's key/value layouts, both directions. blocklist.cdb keys
+// the bundle's key/value layouts, both directions. blocklist.cdb keys
 // are DNS wire names (core/cdb/names.ts) and 2-byte category-mask
 // values; users.cdb keys are profile SNI strings and
 // `u/<user>/<profile>` aliases, and values are v1 binary user
-// records. The dnsdist Lua readers parse the same layouts — encode
+// records. the dnsdist Lua readers parse the same layouts — encode
 // and decode change together.
 import type { ListCategory } from '../store/tables/lists.ts';
 
 import { LIST_CATEGORIES } from '../lists/sources.ts';
 import { NxdError } from '../runtime/errors.ts';
 
-// Category to bit position, fixed by LIST_CATEGORIES order. Eight
+// category to bit position, fixed by LIST_CATEGORIES order. eight
 // categories fit one byte; a ninth would need a new record version,
 // so the map throws instead of wrapping.
 export const CATEGORY_BIT_POSITIONS: ReadonlyMap<ListCategory, number> =
@@ -51,7 +51,7 @@ export const decodeBlocklistValue = (
   return { below: valueBytes[1], exact: valueBytes[0] };
 };
 
-// One own-domain rule inside the user record: allow/deny plus below =
+// one own-domain rule inside the user record: allow/deny plus below =
 // the regex kind ((\.|^)name$ — name and everything under it);
 // below = false is the exact kind.
 export interface OwnDomainRule {
