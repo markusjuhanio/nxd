@@ -1,3 +1,42 @@
+## [2026-12-10 13:42] [nxd] [main] core boring batch 21 — backup and recovery operations
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 21 covers `core/system/backups.ts`, `core/system/restore.ts`, `core/system/jobs.ts` and `core/system/updates.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-21-backup-recovery.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-21-backup-recovery.md) — owner pre-approved implementation; Complexity 3, plan review skipped per the Complexity 1-3 rule with the agent checklist run; `check-plan.sh` prints `plan ok`.
+- Rename the `DatabaseSync` local, dedup the last-non-empty-line read, and lowercase plain-English comments; mounts, archives, decrypts, extracts, status writes, and check items stay unchanged.
+- Strict TypeScript typing stays; no `any` drift and no behavior change.
+
+**Walkthrough Summary**:
+- `core/system/restore.ts` renames the read-only `DatabaseSync` local `db` to `database` (`isPreSplitStoreShape`, `prepare`, `close` updated).
+- `core/system/backups.ts` gains a module-level `lastNonEmptyLine` helper; `diskFreeLine` and `freeSpaceText` (keeping its `.replace(/ /g, '')`) both use it — identical output.
+- Plain-English comments lowercased across `backups.ts`, `restore.ts`, `jobs.ts`; `updates.ts` verified already clean and untouched. `PASS`/`FAIL`/`INFO`, `STORE_SCHEMA`, `SIZE`/`COUNT`/`FREE`/`TS`/`OK`/`ERR`/`MSG`, `.gpg`/`.age`, `gpg`/`age`/`tar`, and `dirent.isDirectory()` keep real casing.
+- Change review round 1 found 1 style — one missed spot in `backups.ts` ("A failure only marks"); lowercased.
+- The roadmap completion-pass status now reads `B1-B21 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on the four batch files — command output this session.
+- Verified: focused tests pass 42/42 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review 1 style finding, fixed in place — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 21
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/system/{backups,restore,jobs}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-21-backup-recovery.md
+
 ## [2026-12-10 13:37] [nxd] [main] core boring batch 20 — check files and status
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 20 covers `core/checks/files.ts`, `core/checks/lists.ts`, `core/checks/since.ts` and `core/checks/status.ts`.

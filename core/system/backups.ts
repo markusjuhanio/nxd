@@ -1,8 +1,8 @@
 // core/system/backups.ts — the cron-run encrypted USB backup.
-// Mount → state/* + files.tgz in a temp workdir → `age -R` to
+// mount → state/* + files.tgz in a temp workdir → `age -R` to
 // <mount>/infra/infra-backup-<date>.tgz.age → admin-audit mirror →
 // prune older than 7 days → backup.status (TS/SIZE/COUNT/FREE).
-// The disk is unmounted on every exit path.
+// the disk is unmounted on every exit path.
 import {
   existsSync,
   mkdirSync,
@@ -86,6 +86,16 @@ export const listExistingBackupPaths = (root: string): string[] => {
 const firstLineWithNewline = (text: string): string => {
   const newlineIndex = text.indexOf('\n');
   return newlineIndex < 0 ? text : text.slice(0, newlineIndex + 1);
+};
+
+// last non-empty line, or ''
+const lastNonEmptyLine = (text: string): string => {
+  return (
+    text
+      .split('\n')
+      .filter((line) => line !== '')
+      .at(-1) ?? ''
+  );
 };
 
 // the state/* writers. dir is the temp workdir; state/ is created
@@ -191,7 +201,7 @@ export const collectBackupState = async (
 };
 
 // a consistent node:sqlite snapshot of the store lands in state/.
-// A failure only marks the note (absent/failed); the backup
+// a failure only marks the note (absent/failed); the backup
 // continues either way, but the returned state lets the command
 // warn — a 'failed' archive has no data recovery path.
 export type SnapshotState = 'absent' | 'failed' | 'snapshot';
@@ -346,11 +356,7 @@ export const runBackup = async (
     const diskUsageResult = await run([programPaths.df, '-h', mountDirectory], {
       runner: context.dependencies.runner,
     });
-    const diskFreeLine =
-      diskUsageResult.stdout
-        .split('\n')
-        .filter((line) => line !== '')
-        .at(-1) ?? '';
+    const diskFreeLine = lastNonEmptyLine(diskUsageResult.stdout);
     // no match reports the ls-shaped diagnostic and the run fails
     const archiveNames = readdirSync(join(mountDirectory, 'infra'))
       .filter((name) => /^infra-backup-.*\.tgz\.age$/.test(name))
@@ -377,12 +383,7 @@ export const runBackup = async (
         runner: context.dependencies.runner,
       },
     );
-    const freeSpaceText = (
-      dfFree.stdout
-        .split('\n')
-        .filter((line) => line !== '')
-        .at(-1) ?? ''
-    ).replace(/ /g, '');
+    const freeSpaceText = lastNonEmptyLine(dfFree.stdout).replace(/ /g, '');
     atomicWrite(
       join(context.adminAuditDir, 'backup.status'),
       `TS=${Math.floor(nowMilliseconds / 1000)}\nSIZE=${size}\nCOUNT=${archiveNames.length}\nFREE=${freeSpaceText}\n`,

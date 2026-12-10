@@ -1,6 +1,6 @@
 // core/system/jobs.ts — the shared job-status record each cron-job
 // command wraps in runJob: /var/lib/admin-audit/jobs/<name> files in
-// the backup.status KEY= shape (OK=/ERR=/MSG=). A success write
+// the backup.status KEY= shape (OK=/ERR=/MSG=). a success write
 // keeps the previous ERR/MSG; check's Jobs row reads through
 // readJobStates.
 import { mkdirSync } from 'node:fs';
@@ -12,8 +12,8 @@ import { extractValuesForKey } from '../runtime/config.ts';
 import { errorText } from '../runtime/errors.ts';
 import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
-// The jobs the check watches, and how long a run may go missing
-// before it is 'stale'. The names and intervals copy the schedules in
+// the jobs the check watches, and how long a run may go missing
+// before it is 'stale'. the names and intervals copy the schedules in
 // server/cron/nxd — a cron change lands in both.
 const EXPECTED_JOB_SCHEDULES: { name: string; staleSeconds: number }[] = [
   { name: 'public-stats', staleSeconds: 600 },
@@ -59,10 +59,10 @@ const writeJobStatus = (
   );
 };
 
-// The one mechanism cron-job commands report through: exit 0 records
+// the one mechanism cron-job commands report through: exit 0 records
 // OK, a nonzero code records ERR + 'exit <n>', a throw records ERR +
 // the message's first line and is rethrown — the command's own failure
-// path still applies (runMain maps it to the exit code). A status-write
+// path still applies (runMain maps it to the exit code). a status-write
 // failure propagates like the unguarded backup.status write.
 export const runJob = async (
   context: ServerContext,
@@ -85,7 +85,7 @@ export const runJob = async (
 };
 
 // check's reader: 'never' without a file, 'stale' past the job's
-// interval, 'fail' when ERR is the newer side, else 'ok'. The derived
+// interval, 'fail' when ERR is the newer side, else 'ok'. the derived
 // 'bundle' entry folds in dnsdist's current/loaded pair: drift is its
 // only failure signal, so it is never 'never'/'stale'.
 export const readJobStates = (

@@ -1,8 +1,8 @@
 // core/system/restore.ts — decrypt a backup into a temp dir and check
 // that a restore has everything it needs; the command owns arg
-// parsing and renders the outcome. Mac-side only: .gpg decrypts via
-// gpg's passphrase prompt, .age needs --key. Check items never carry
-// file contents or secrets; the temp copy is deleted. Bare gpg/age/tar
+// parsing and renders the outcome. mac-side only: .gpg decrypts via
+// gpg's passphrase prompt, .age needs --key. check items never carry
+// file contents or secrets; the temp copy is deleted. bare gpg/age/tar
 // names via PATH — the deliberate exception to the bin.ts convention.
 import {
   existsSync,
@@ -26,7 +26,7 @@ import { isFile } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
 import { isPreSplitStoreShape } from '../store/db.ts';
 
-// The table set STORE_SCHEMA (core/store/schema.ts) creates — the
+// the table set STORE_SCHEMA (core/store/schema.ts) creates — the
 // state/data.sqlite check below verifies all of them (Repo checklist
 // coupling: schema change → update this list).
 const STORE_TABLES = [
@@ -51,7 +51,7 @@ const isDirectory = (path: string): boolean => {
 
 // a symlink anywhere in the path escapes the archive root
 // (`etc -> /etc`), so statSync/existsSync would check the host's
-// files instead of the backup's. A missing part reads as not-linked
+// files instead of the backup's. a missing part reads as not-linked
 // and the caller's own exists check reports it.
 const hasSymlinkInPath = (base: string, relativePath: string): boolean => {
   let currentPath = base;
@@ -85,7 +85,7 @@ const hasUnsafeArchiveMemberNames = (list: string): boolean => {
   return splitOutputLines(list).some(isUnsafeArchiveMemberName);
 };
 
-// One PASS/FAIL/INFO check row — the command renders it:
+// one PASS/FAIL/INFO check row — the command renders it:
 // PASS <label> / FAIL <label> (needed by <note>) / INFO <label>: <note>.
 export interface RestoreItem {
   kind: 'fail' | 'info' | 'pass';
@@ -269,16 +269,16 @@ export const verifyRestoreTree = async (
     let readable = true;
     let preSplit = false;
     try {
-      const db = new DatabaseSync(dataDb, { readOnly: true });
+      const database = new DatabaseSync(dataDb, { readOnly: true });
       try {
-        preSplit = isPreSplitStoreShape(db);
-        for (const row of db
+        preSplit = isPreSplitStoreShape(database);
+        for (const row of database
           .prepare("SELECT name FROM sqlite_master WHERE type='table'")
           .all()) {
           tables.add(String(row.name));
         }
       } finally {
-        db.close();
+        database.close();
       }
     } catch {
       readable = false;
@@ -336,7 +336,7 @@ export const verifyRestoreTree = async (
   );
 
   // caddy-side wildcard certs consumed by core/dnsdist/dnsdist.ts:51 —
-  // count only, never print names. The walk root is guarded too:
+  // count only, never print names. the walk root is guarded too:
   // dirent.isDirectory() below only keeps entries from being followed.
   const certificateRelativePath =
     'var/lib/caddy/.local/share/caddy/certificates';
