@@ -25,7 +25,7 @@ export const listSafesearchRows = (database: DatabaseSync): SafesearchRow[] => {
     .map(parseSafesearchRow);
 };
 
-// Replaces the whole table when the hourly refresh rewrites the address set.
+// replaces the whole table when the hourly refresh rewrites the address set.
 export const replaceSafesearchRows = (
   database: DatabaseSync,
   rows: SafesearchRow[],

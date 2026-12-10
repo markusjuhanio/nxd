@@ -50,7 +50,7 @@ export const listListSourceRows = (database: DatabaseSync): ListSourceRow[] => {
     .map(parseListSourceRow);
 };
 
-// Replaces the whole table and resets status columns. Test seeding uses
+// replaces the whole table and resets status columns. test seeding uses
 // this; production rows come from syncListSourceRows.
 export const replaceListSourceRows = (
   database: DatabaseSync,
@@ -67,7 +67,7 @@ export const replaceListSourceRows = (
   }
 };
 
-// Syncs the table to the source catalog. Rows that stay keep their status.
+// syncs the table to the source catalog. rows that stay keep their status.
 export const syncListSourceRows = (
   database: DatabaseSync,
   sources: ReadonlyMap<string, ListCategory>,
@@ -84,11 +84,12 @@ export const syncListSourceRows = (
     const sourceCategory = sources.get(row.url);
     if (sourceCategory === undefined) {
       deleteListStatement.run(row.url);
-    } else {
-      presentUrls.add(row.url);
-      if (sourceCategory !== row.category) {
-        updateListStatement.run(sourceCategory, row.url);
-      }
+      continue;
+    }
+
+    presentUrls.add(row.url);
+    if (sourceCategory !== row.category) {
+      updateListStatement.run(sourceCategory, row.url);
     }
   }
 
@@ -103,7 +104,7 @@ export const syncListSourceRows = (
   }
 };
 
-// Updates one list's fetch outcome after a lists-update run.
+// updates one list's fetch outcome after a lists-update run.
 export const updateListSourceStatus = (
   database: DatabaseSync,
   url: string,

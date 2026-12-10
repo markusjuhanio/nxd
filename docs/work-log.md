@@ -1,3 +1,53 @@
+## [2026-12-10 06:07] [nxd] [main] core boring batch 6 — store publish path
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 6 covers `core/store/publish.ts`, `core/store/tables/lists.ts` and `core/store/tables/safesearch.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-6-store-publish-path.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-6-store-publish-path.md) — owner pre-approved implementation; independent plan review round 2 had no findings; `check-plan.sh` prints `plan ok`.
+- Share exact temporary-directory cleanup, remove duplicated entry construction and one extra generator wrapper, flatten small logic, and lowercase plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no bundle, publish, audit, schema, row, error, output, export, path, cleanup, or format change.
+
+**Walkthrough Summary**:
+- `collectSampledEntries` is now one direct generator; lazy evaluation, sample order, yielded order, and the sample limit stay unchanged.
+- `withTemporaryDirectory` now owns the exact temporary-directory cleanup pattern inside `publish.ts`; prefixes, write order, publish order, and cleanup timing stay unchanged.
+- `buildUsersAndConfigCdbInputs` removes the duplicated users/config entry construction while keeping the original build order.
+- `publishFullCdbBundle` uses `return await` so the database still closes only after publishing finishes.
+- `buildConfigCdbEntries` builds `statkeys` in one plain loop; `syncListSourceRows` uses a guard-style missing-source branch.
+- 12 plain-English comments were lowercased across the three files; identifiers, SQL terms, file names, and technical names keep their real casing.
+- Publish member arrays stay explicit because their order is intentional and differs from write order.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: plan review round 2 no findings — `.agents/reports/plan-review-core-boring-batch-6.md` this session.
+- Verified: existing publish tests inspect the exact `statkeys` value and bundle files — `tests/core/store/publish.test.ts` read this session.
+- Verified: `node --check` clean on all three batch files — command output this session.
+- Verified: focused tests pass 32/32 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 6
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/store/publish.ts, core/store/tables/{lists,safesearch}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-6-store-publish-path.md
+**Git Context**: `b7f6236` clarify store engine flow (head before this batch)
+**Cycle**: Started 2026-12-10 06:07; Finished -; Plan rounds 2 (Complexity 5, plan review run); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-10 05:51] [nxd] [main] core boring batch 5 — store engine
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 5 covers `core/store/db.ts`, `core/store/schema.ts`, `core/store/guards.ts` and `core/store/rows.ts`.
