@@ -13,7 +13,7 @@ import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
-// Minimal fetch surface — tests inject a fake; global fetch satisfies it.
+// minimal fetch surface — tests inject a fake; global fetch satisfies it.
 export interface DynamicDnsFetch {
   (
     url: string,
@@ -25,7 +25,7 @@ export interface DynamicDnsFetch {
   ): Promise<{ text(): Promise<string> }>;
 }
 
-// Failure classification as a fetch tag: 'ok' got a response (any
+// failure classification as a fetch tag: 'ok' got a response (any
 // HTTP status), 'timeout' the 20 s abort fired, else the system error
 // code (ENOTFOUND, ECONNREFUSED, …) or 'error'.
 const classifyFetchError = (error: unknown): string => {
@@ -44,7 +44,7 @@ const classifyFetchError = (error: unknown): string => {
   return 'error';
 };
 
-// The default gateway from `ip route`; '' when there is no default
+// the default gateway from `ip route`; '' when there is no default
 // route or the probe fails — the caller passes it to ping as an
 // empty argument.
 const readDefaultGateway = async (context: ServerContext): Promise<string> => {
@@ -64,7 +64,7 @@ const readDefaultGateway = async (context: ServerContext): Promise<string> => {
   return '';
 };
 
-// Run the probe with output discarded; exit 0 → 'ok', anything else
+// run the probe with output discarded; exit 0 → 'ok', anything else
 // (incl. a spawn failure) → 'fail'.
 const runSilentProbe = async (
   context: ServerContext,
@@ -98,21 +98,21 @@ const writeJournalEntry = async (
   }
 };
 
-// Returns the labeled `<hostname> <response>` lines joined with
-// ' · '; the command prints the tty ok line. Any target that answers
+// returns the labeled `<hostname> <response>` lines joined with
+// ' · '; the command prints the tty ok line. any target that answers
 // non-good/nochg throws NxdError after the journal/probe work —
 // runMain prints `ovh dynhost failed: …` to stderr and exits 1.
 export const updateDynHost = async (
   context: ServerContext,
 ): Promise<string> => {
   // /etc/ovh-dynhost.env; a missing file leaves the credentials empty
-  // (the OVH call then fails). One DynHost login covers both names.
+  // (the OVH call then fails). one DynHost login covers both names.
   const env = parseEnvironmentFile(readIfExists(context.ovhDynhostEnv) ?? '');
   const login = env.DYNHOST_LOGIN ?? '';
   const password = env.DYNHOST_PASSWORD ?? '';
   const targets = ['dns.nxd.fi', 'nxd.fi'];
 
-  // The credentials go in an in-process Authorization header — they
+  // the credentials go in an in-process Authorization header — they
   // never reach argv or env (there is no child at all). 20 s timeout,
   // no redirects, any HTTP status still yields the body.
   const fetcher = context.dependencies.dynamicDnsFetch ?? fetch;
@@ -129,7 +129,7 @@ export const updateDynHost = async (
         redirect: 'manual',
         signal: AbortSignal.timeout(20000),
       });
-      // Trailing newlines stripped, interior kept.
+      // trailing newlines stripped, interior kept.
       responseText = (await response.text()).replace(/\n+$/, '');
     } catch (error) {
       tag = classifyFetchError(error);
@@ -137,7 +137,7 @@ export const updateDynHost = async (
     results.push({ hostname, response: responseText, tag });
   }
 
-  // One labeled line per target: `<hostname> <response>`; an empty
+  // one labeled line per target: `<hostname> <response>`; an empty
   // response becomes 'no response'.
   const formatResultLine = (result: {
     hostname: string;
@@ -150,7 +150,7 @@ export const updateDynHost = async (
       !result.response.startsWith('nochg'),
   );
 
-  // A write failure is ignored and the run continues.
+  // a write failure is ignored and the run continues.
   try {
     writeFileSync(
       context.ovhDynLog,

@@ -1,15 +1,15 @@
-// core/lists/fetch.ts — the blocklist fetcher. A run syncs the lists table
+// core/lists/fetch.ts — the blocklist fetcher. a run syncs the lists table
 // from the source catalog (LIST_SOURCES), then downloads every lists row to
-// listsDir/buildListFileName(url). A file:// URL reads a regular file under
+// listsDir/buildListFileName(url). a file:// URL reads a regular file under
 // the lists source directory only; other URLs go through fetch with a
 // 120-second timeout, redirects followed one hop at a time on https only.
 //
-// A fetched file replaces the previous one atomically and only on change. A
+// a fetched file replaces the previous one atomically and only on change. a
 // fetch or read error, a fetched list with zero name-shaped lines, or a
 // fetched list under a third of the stored name_count keeps the last good
 // file and records last_error; file:// lists skip both guards because the
-// repository owns them. Success stamps last_ok and name_count and clears
-// last_error. All status updates land in one writeStore transaction, orphan
+// repository owns them. success stamps last_ok and name_count and clears
+// last_error. all status updates land in one writeStore transaction, orphan
 // *.txt files are swept, and a non-empty run ends with a blocklist.cdb
 // rebuild — a failed rebuild exits non-zero but the fetched data stays
 // committed.
@@ -32,7 +32,7 @@ import {
 } from '../store/tables/lists.ts';
 import { buildListFileName, LIST_SOURCES } from './sources.ts';
 
-// The minimal fetch surface this module needs — tests inject a fake and the
+// the minimal fetch surface this module needs — tests inject a fake and the
 // global fetch satisfies it (the same pattern as update-check's UpdateCheckFetch).
 // `url` (the final URL after redirects), `body` (the byte stream) and
 // `headers` (read to walk redirect hops) are optional; a fake without them
@@ -60,17 +60,17 @@ export interface ListUpdateRow {
 }
 
 export interface ListUpdateResult {
-  // The blocklist refresh — null only when the lists table is empty
+  // the blocklist refresh — null only when the lists table is empty
   // (nothing fetched, nothing rebuilt).
   bundle: (BlocklistStats & BundleResult) | null;
   rows: ListUpdateRow[];
 }
 
-// A health signal only: a line counts when it carries a blockable name. An
+// a health signal only: a line counts when it carries a blockable name. an
 // adblock `||name^` entry counts (a `||` line without `^` is dropped like
 // parseListLine does, and @@ exceptions are excluded), a hosts `ip name` pair
-// counts, and a bare `name` counts. Comment and header lines (!, #, ;, [)
-// never count. The strict normalize and merge is the generator's job.
+// counts, and a bare `name` counts. comment and header lines (!, #, ;, [)
+// never count. the strict normalize and merge is the generator's job.
 export const countListNames = (text: string): number => {
   let count = 0;
   for (const rawLine of text.split('\n')) {
@@ -90,7 +90,7 @@ export const countListNames = (text: string): number => {
     if (line.startsWith('||')) {
       const terminatorIndex = line.indexOf('^', 2);
       // parseListLine emits no rule for a || line without the ^ terminator.
-      // Counting it here would pass the health guards while the generator
+      // counting it here would pass the health guards while the generator
       // emits nothing for the list.
       if (terminatorIndex === -1) {
         continue;
@@ -114,13 +114,13 @@ export const countListNames = (text: string): number => {
 
 const FETCH_TIMEOUT_MILLISECONDS = 120_000;
 
-// One list's download cap. The body is still buffered in memory, but an
+// one list's download cap. the body is still buffered in memory, but an
 // unbounded response can no longer fill it.
 const MAX_LIST_BYTES = 128 * 1024 * 1024;
 
-// Read the response body while counting bytes against maximumBytes. A real
+// read the response body while counting bytes against maximumBytes. a real
 // fetch streams, so count chunks as they arrive and cancel past the cap
-// instead of buffering an unbounded body. A fake without `body` uses the
+// instead of buffering an unbounded body. a fake without `body` uses the
 // text() fallback, counted after the download.
 const readListBody = async (
   response: {
@@ -155,8 +155,8 @@ const readListBody = async (
   return Buffer.concat(chunks).toString('utf8');
 };
 
-// Redirects are walked one hop at a time because res.url only reports the
-// last hop, so an https → http → https chain would pass undetected. Every
+// redirects are walked one hop at a time because res.url only reports the
+// last hop, so an https → http → https chain would pass undetected. every
 // requested URL (the list URL and each resolved Location) must stay on https;
 // a 3xx without Location falls through as `http <status>`.
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -167,7 +167,7 @@ const fetchListWithRedirects = async (
   url: string,
 ): Promise<ListFetchResponse> => {
   let currentUrl = url;
-  // Use one signal for the whole chain; a fresh timeout per hop would let a
+  // use one signal for the whole chain; a fresh timeout per hop would let a
   // slow redirector hold a list fetch for about nine times the timeout.
   const signal = AbortSignal.timeout(FETCH_TIMEOUT_MILLISECONDS);
   for (let hops = 0; ; hops++) {
@@ -196,9 +196,9 @@ const fetchListWithRedirects = async (
   }
 };
 
-// file:// reads stay inside the lists source directory. The only legitimate
+// file:// reads stay inside the lists source directory. the only legitimate
 // local lists are the deployed ones (core/lists/custom/ →
-// /opt/nxd/dns/lists). A URL anywhere else is refused.
+// /opt/nxd/dns/lists). a URL anywhere else is refused.
 const readLocalListFile = (
   context: ServerContext,
   url: string,
@@ -212,7 +212,7 @@ const readLocalListFile = (
     return null;
   }
 
-  // A symlink inside the source directory would read outside it, so check the
+  // a symlink inside the source directory would read outside it, so check the
   // final component with lstat and accept only a regular file.
   try {
     if (!lstatSync(localPath).isFile()) {
@@ -227,11 +227,11 @@ const readLocalListFile = (
 export const updateLists = async (
   context: ServerContext,
 ): Promise<ListUpdateResult> => {
-  // The lists table mirrors the catalog: sync first (audited, only when the
+  // the lists table mirrors the catalog: sync first (audited, only when the
   // url→category map differs) so a new LIST_SOURCES entry is fetched in this
   // same run.
   const sources = context.dependencies.listSources ?? LIST_SOURCES;
-  const currentRows = readStore(context.dataDb, (db) => listListSourceRows(db));
+  const currentRows = readStore(context.dataDb, listListSourceRows);
   if (
     currentRows === null ||
     currentRows.length !== sources.size ||
@@ -239,14 +239,14 @@ export const updateLists = async (
   ) {
     await writeStore(
       context,
-      (db) => {
-        syncListSourceRows(db, sources);
+      (database) => {
+        syncListSourceRows(database, sources);
       },
       { audit: 'lists-update catalog' },
     );
   }
 
-  const sourceRows = readStore(context.dataDb, (db) => listListSourceRows(db));
+  const sourceRows = readStore(context.dataDb, listListSourceRows);
   if (sourceRows === null || sourceRows.length === 0) {
     return { bundle: null, rows: [] };
   }
@@ -281,7 +281,7 @@ export const updateLists = async (
           response.url !== undefined &&
           !response.url.startsWith('https:')
         ) {
-          // A fake can still report a URL the hop loop never fetched; apply
+          // a fake can still report a URL the hop loop never fetched; apply
           // the same refusal as a plaintext hop.
           error = 'insecure redirect';
         } else {
@@ -307,7 +307,7 @@ export const updateLists = async (
     }
 
     if (error !== null) {
-      // Keep the last good file; only the error lands in the row.
+      // keep the last good file; only the error lands in the row.
       statusByUrl.set(row.url, {
         lastError: error,
         lastOk: row.lastOk,
@@ -330,19 +330,19 @@ export const updateLists = async (
     updateRows.push({ error: null, names: nameCount, url: row.url });
   }
 
-  // One audited transaction for every row's new status.
+  // one audited transaction for every row's new status.
   await writeStore(
     context,
-    (db) => {
+    (database) => {
       for (const [url, listStatus] of statusByUrl) {
-        updateListSourceStatus(db, url, listStatus);
+        updateListSourceStatus(database, url, listStatus);
       }
       return undefined;
     },
     { audit: 'lists-update' },
   );
 
-  // Orphan sweep: a *.txt whose URL left the table goes away. The URL → file
+  // orphan sweep: a *.txt whose URL left the table goes away. the URL → file
   // name mapping is a pure function, so every wanted name is derivable.
   const wantedFileNames = new Set(
     sourceRows.map((row) => buildListFileName(row.url)),
@@ -352,18 +352,18 @@ export const updateLists = async (
       try {
         unlinkSync(join(context.listsDir, fileName));
       } catch {
-        /* Leave it; the next run retries. */
+        /* leave it; the next run retries. */
       }
     }
   }
 
-  // The fetched files are blocklist.cdb's input, so rebuild it on every
+  // the fetched files are blocklist.cdb's input, so rebuild it on every
   // non-empty run; identical input comes back `unchanged`.
-  const db = openStore(context.dataDb);
+  const database = openStore(context.dataDb);
   try {
-    const bundle = await publishBlocklistCdb(context, db);
+    const bundle = await publishBlocklistCdb(context, database);
     return { bundle, rows: updateRows };
   } finally {
-    db.close();
+    database.close();
   }
 };

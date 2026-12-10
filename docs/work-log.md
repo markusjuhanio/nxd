@@ -1,3 +1,42 @@
+## [2026-12-10 12:52] [nxd] [main] core boring batch 12 — network update jobs
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 12 covers `core/lists/fetch.ts`, `core/dnsdist/safesearch.ts`, `core/system/safesearch.ts` and `core/system/dyndns.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-12-network-update-jobs.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-12-network-update-jobs.md) — owner pre-approved implementation; Complexity 3, plan review skipped per the Complexity 1-3 rule with the agent checklist run; `check-plan.sh` prints `plan ok`.
+- Pass the list-row reader directly instead of wrapping it, build the SafeSearch address set in a plain loop, use full-word database names, and lowercase plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no fetch, redirect, file, store row, audit text, dig argument, SafeSearch row, DynHost request, log line, or error change.
+
+**Walkthrough Summary**:
+- `updateLists` now passes `listListSourceRows` directly to both `readStore` calls and names the open store `database`; the catalog sync, per-URL fetch loop, health guards, orphan sweep, and blocklist rebuild are unchanged.
+- `resolveSafeSearchAddresses` fills a `Set` in a plain loop and returns the sorted unique addresses exactly as before.
+- `updateSafeSearchAddresses` names its store callback parameter `database`.
+- Plain-English comments were lowercased across the four files; identifiers, URLs, header names, and technical terms keep their real casing.
+- The roadmap completion-pass status now reads `B1-B12 and B14 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all four batch files — command output this session.
+- Verified: focused tests pass 40/40 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 12
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/lists/fetch.ts, core/dnsdist/safesearch.ts, core/system/{safesearch,dyndns}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-12-network-update-jobs.md
+
 ## [2026-12-10 12:35] [nxd] [main] core boring batch 11 — list rules and catalogs
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 11 covers `core/lists/blocklist.ts`, `core/lists/sources.ts`, `core/lists/whitelist.ts` and `core/lists/provenance.ts`.
