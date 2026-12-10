@@ -1,3 +1,43 @@
+## [2026-12-10 12:35] [nxd] [main] core boring batch 11 — list rules and catalogs
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 11 covers `core/lists/blocklist.ts`, `core/lists/sources.ts`, `core/lists/whitelist.ts` and `core/lists/provenance.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-11-list-rules-catalogs.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-11-list-rules-catalogs.md) — owner pre-approved implementation; Complexity 4 with independent plan review round 1 no findings; `check-plan.sh` prints `plan ok`.
+- Turn `buildBlocklistEntries` into a named generator, read the ancestor stack top once in the merge loop, drop the catalog restatement comment, and lowercase plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no list file, store row, CDB record, stats counter, sort order, error, or file-format change.
+
+**Walkthrough Summary**:
+- `buildBlocklistEntries` is now a named `function*` generator instead of an arrow function that returned an inner `createEntryGenerator()` closure; the temporary sort database, transaction, merge query, yield shape, and cleanup are unchanged.
+- The ancestor-stack loop keeps one `ancestor` local read from `ancestorStack.at(-1)` and pops while it is not a domain ancestor of the current row; the effective below-mask math is the same.
+- `sources.ts` lost the comment that restated the URL→category map and the parenthetical about the removed unfiltered profile; `buildListFileName` and `PROFILE_CATEGORY_SETS` are untouched.
+- `db` became `database` in the store callback; plain-English comments were lowercased in all four files while identifiers and technical names keep their real casing.
+- The roadmap completion-pass status now reads `B1-B11 and B14 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: plan review round 1 no findings — subagent return this session.
+- Verified: `node --check` clean on all four batch files — command output this session.
+- Verified: focused tests pass 29/29 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 11
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/lists/{blocklist,sources,whitelist,provenance}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-11-list-rules-catalogs.md
+
 ## [2026-12-10 12:14] [nxd] [main] core boring batch 14 — user records and lifecycle
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 14 covers `core/users/users.ts`, `core/users/lifecycle.ts`, `core/users/own-domains.ts` and `core/users/users-cdb.ts`.

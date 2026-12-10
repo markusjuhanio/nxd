@@ -2,9 +2,9 @@
 // (nxd-whitelist). core/lists/custom/nxd-whitelist.txt deploys to the lists
 // source directory, and every name becomes an allow rule in every users.cdb
 // profile record — one committed line undoes a false block service-wide.
-// The file is not a `lists` row: never fetched, never counted in check's
-// fetch ok/total. An edit lands on the next bundle-build or any store write
-// because buildUsersCdbEntries reads it at build time. Lines use the
+// the file is not a `lists` row: never fetched, never counted in check's
+// fetch ok/total. an edit lands on the next bundle-build or any store write
+// because buildUsersCdbEntries reads it at build time. lines use the
 // blocklist parser (`||name^` = name and below, bare name = exact) and keep
 // the own-domain rule: an allow beats a deny, SafeSearch stays on.
 import { join } from 'node:path';

@@ -1,10 +1,10 @@
 // core/lists/sources.ts — the blocklist catalog: the URL → category map
 // lists-update syncs the lists table from each run, and buildListFileName,
 // the URL → downloaded-file name rule lists-update writes and the CDB
-// generator reads back. A new blocklist goes into this catalog and the next
+// generator reads back. a new blocklist goes into this catalog and the next
 // `lists-update` picks it up; removing a line deletes the row and its
 // downloaded file on the next run.
-// The file:// paths must stay the core/lists/custom/ deploy targets.
+// the file:// paths must stay the core/lists/custom/ deploy targets.
 import { createHash } from 'node:crypto';
 
 import type { ListCategory } from '../store/tables/lists.ts';
@@ -20,11 +20,6 @@ export const LIST_CATEGORIES: readonly ListCategory[] = [
   'threat',
 ];
 
-// url → category: the oisd, popupads and pro lists plus nxd-ads are
-// ads; tif, fake, the DNSBunker CTI list and nxd-threat are threat;
-// dyndns is dyndns; nsfw and nxd-kids are adult; gambling is
-// gambling; nosafesearch is nosafesearch; doh-vpn-proxy-bypass is
-// bypass; anti.piracy is piracy.
 export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
   string,
   ListCategory
@@ -79,8 +74,8 @@ export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
   ['file:///opt/nxd/dns/lists/nxd-threat.txt', 'threat'],
 ]);
 
-// The downloaded file's name inside the lists directory: the first 16 hex
-// characters of sha256(url) plus .txt. The name is stable, derived from the
+// the downloaded file's name inside the lists directory: the first 16 hex
+// characters of sha256(url) plus .txt. the name is stable, derived from the
 // URL, and has no path characters. lists-update writes it and the blocklist
 // generator reads it back; the rule changes in this one place.
 export const buildListFileName = (url: string): string => {
@@ -89,10 +84,9 @@ export const buildListFileName = (url: string): string => {
 
 // profile → the blocklist categories it filters by: default
 // gets ads+threat, ads gets ads only, threat gets threat+dyndns,
-// kids gets every category; 'none' is a reserved name (the
-// unfiltered profile was removed) and unknown profile names still
-// filter nothing. Changing a profile's mix is a repo change + a
-// users.cdb rebuild.
+// kids gets every category; 'none' is a reserved name and unknown
+// profile names still filter nothing. changing a profile's mix is a
+// repo change + a users.cdb rebuild.
 const EMPTY_CATEGORY_SET: ReadonlySet<ListCategory> = new Set();
 
 export const PROFILE_CATEGORY_SETS: ReadonlyMap<

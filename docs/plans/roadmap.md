@@ -330,7 +330,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **R9g** `core/checks` + `core/system` — **done** 2026-12-08, commit `clarify check and system helper names`
 - **R9h** `core/scamwatch` — **done** 2026-12-08, commit `clarify scamwatch helper names`
 
-**Core style batch series** — owner-approved split 2026-12-09: 23 small zero-behavior batches cover all 83 `core/**/*.ts` files exactly once. Each batch is its own Planned task, change review and commit. Series rule: every batch completion must end with a concise, practical walkthrough in Finnish; keep code identifiers, file paths and technical terms in English; explain the inputs, step-by-step flow and outputs of the refactored files. Batch order:
+**Core style batch series** — owner-approved split 2026-12-09: 23 small zero-behavior batches cover all 83 `core/**/*.ts` files exactly once. Each batch is its own Planned task, change review and commit. Series rule: every batch completion must end with a concise, practical walkthrough in English; keep code identifiers, file paths and technical terms in English; explain the inputs, step-by-step flow and outputs of the refactored files. Batch order:
 
 - **B1 runtime base** — done 2026-12-09 (start core style batch series) — `core/runtime/node.ts`, `core/runtime/errors.ts`, `core/runtime/bin.ts`, `core/runtime/signals.ts`
 - **B2 command runtime** — done 2026-12-09 (refactor command runtime files) — `core/runtime/cli.ts`, `core/runtime/context.ts`, `core/runtime/config.ts`
@@ -356,7 +356,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **B22 system services and public output** — done 2026-12-09 (refactor system services) — `core/system/caddy.ts`, `core/system/command-list.ts`, `core/system/status-page.ts`
 - **B23 network events and WireGuard** — done 2026-12-09 (refactor events and wireguard) — `core/system/events.ts`, `core/system/wireguard.ts`, `core/pure/wireguard.ts`
 
-**Core boring-code completion pass** — owner-approved follow-up 2026-12-09: reuses the B1-B23 grouping above. Each batch is its own Planned task, change review and commit. The target is straight, linear, explicit code that prioritizes readability, easy debugging and low cognitive load over cleverness: guard clauses instead of deep nesting, full-word names, small single-purpose modules, no nested ternaries, dense chains, hidden behavior or clever shortcuts. The pass keeps strict TypeScript types, lowercases plain-English comments, removes remaining narrative or historical comments, dead code and needless abstractions, and applies only proven zero-behavior simplifications. Status: B1-B10 and B14 done.
+**Core boring-code completion pass** — owner-approved follow-up 2026-12-09: reuses the B1-B23 grouping above. Each batch is its own Planned task, change review and commit. The target is straight, linear, explicit code that prioritizes readability, easy debugging and low cognitive load over cleverness: guard clauses instead of deep nesting, full-word names, small single-purpose modules, no nested ternaries, dense chains, hidden behavior or clever shortcuts. The pass keeps strict TypeScript types, lowercases plain-English comments, removes remaining narrative or historical comments, dead code and needless abstractions, and applies only proven zero-behavior simplifications. Status: B1-B11 and B14 done.
 
 ## 10. `why`: show the source list behind a blocked domain
 

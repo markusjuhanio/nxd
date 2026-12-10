@@ -1,5 +1,5 @@
 // core/lists/provenance.ts — find which downloaded list files contain a
-// domain for `why`. The CDB keeps only category masks, so this reads the same
+// domain for `why`. the CDB keeps only category masks, so this reads the same
 // files lists-update writes and applies the shared line parse plus the shared
 // exact/and-below match rule.
 import { join } from 'node:path';
