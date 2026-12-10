@@ -1,6 +1,6 @@
 // core/dnsdist/stats.ts — the daily /var/lib/nxd-stats/YYYY-MM-DD.stats
 // files dnsdist writes: "<account>/<user>/<profile> <queries> <blocked>"
-// rows plus the "_all" total. Reads, name-matches, sums, drops one user's
+// rows plus the "_all" total. reads, name-matches, sums, drops one user's
 // rows, and trims old files.
 import { readdirSync, unlinkSync } from 'node:fs';
 
@@ -18,11 +18,11 @@ import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface StatsDayFile {
   date: string;
-  daysAgo: number; // Days before today; 0 is today.
+  daysAgo: number; // days before today; 0 is today.
   path: string;
 }
 
-// Return the per-day file list for today and the requested days before it,
+// return the per-day file list for today and the requested days before it,
 // in ascending age order (today first).
 export const listStatsDayFiles = (
   context: ServerContext,
@@ -40,7 +40,7 @@ export const listStatsDayFiles = (
   return dayFiles;
 };
 
-// Read today's dnsdist totals from today's stats file `_all` row. Fields 2
+// read today's dnsdist totals from today's stats file `_all` row. fields 2
 // and 3 are read as leading numbers; a missing file or row returns 0/0.
 export const readTodayStatsTotals = (
   context: ServerContext,
@@ -64,8 +64,8 @@ export const readTodayStatsTotals = (
   };
 };
 
-// Sum query and blocked counts by key over the day files' three-field rows.
-// Fields split on whitespace runs, and each count is read from the leading
+// sum query and blocked counts by key over the day files' three-field rows.
+// fields split on whitespace runs, and each count is read from the leading
 // number in its field.
 export const sumStatsByKey = (
   context: ServerContext,
@@ -97,14 +97,14 @@ export const sumStatsByKey = (
   return totalsByKey;
 };
 
-// Match the strict YYYY-MM-DD.stats digit shape. The directory listing is
+// match the strict YYYY-MM-DD.stats digit shape. the directory listing is
 // name-only, so directories with this name also count.
 export const isStatsDayFileName = (name: string): boolean => {
   return /^\d{4}-\d{2}-\d{2}\.stats$/.test(name);
 };
 
-// Match the looser day-file shape used when scanning the directory: exactly
-// 16 characters, '-' at indexes 4 and 7, and a '.stats' tail. The other
+// match the looser day-file shape used when scanning the directory: exactly
+// 16 characters, '-' at indexes 4 and 7, and a '.stats' tail. the other
 // positions accept any character.
 export const isLooseStatsDayFileName = (name: string): boolean => {
   return (
@@ -120,7 +120,7 @@ export interface StatsTotals {
   queries: number;
 }
 
-// Sum the all-time `_all` rows. This differs from sumStatsByKey: any line
+// sum the all-time `_all` rows. this differs from sumStatsByKey: any line
 // whose first field is `_all` counts fields 2 and 3, all matched files are
 // concatenated as one stream (a missing trailing newline can merge the last
 // record of one file with the first of the next), and files are read in
@@ -131,7 +131,7 @@ export const readAllTimeStatsTotals = (context: ServerContext): StatsTotals => {
   try {
     fileNames = readdirSync(context.statsDir);
   } catch {
-    return totals; // A missing directory means zero totals.
+    return totals; // a missing directory means zero totals.
   }
 
   let statsText = '';
@@ -152,8 +152,8 @@ export const readAllTimeStatsTotals = (context: ServerContext): StatsTotals => {
   return totals;
 };
 
-// Apply daily retention. Per-profile rows are kept for 90 days; the service
-// total (_all) is kept longer as one anonymous line per day. The threat log
+// apply daily retention. per-profile rows are kept for 90 days; the service
+// total (_all) is kept longer as one anonymous line per day. the threat log
 // files under /var/lib/nxd-threats expire with the same 90-day window.
 export const trimStatsAndThreatLogs = (
   context: ServerContext,
@@ -165,7 +165,7 @@ export const trimStatsAndThreatLogs = (
   try {
     fileNames = readdirSync(context.statsDir);
   } catch {
-    return; // An unreadable directory has nothing to trim.
+    return; // an unreadable directory has nothing to trim.
   }
 
   for (const fileName of fileNames
@@ -178,19 +178,19 @@ export const trimStatsAndThreatLogs = (
     const path = `${context.statsDir}/${fileName}`;
     const text = readIfExists(path);
     if (text === null) {
-      continue; // An unreadable entry is skipped.
+      continue; // an unreadable entry is skipped.
     }
 
     const lines = splitOutputLines(text);
 
-    // A file whose rows are all "_all" is already fully trimmed.
+    // a file whose rows are all "_all" is already fully trimmed.
     if (!lines.some((line) => !line.startsWith('_all '))) {
       continue;
     }
 
     const keptLines = lines.filter((line) => line.startsWith('_all '));
-    // Kept lines each get a newline; an empty result leaves an empty file.
-    // The write is atomic so a crash never leaves a truncated day file.
+    // kept lines each get a newline; an empty result leaves an empty file.
+    // the write is atomic so a crash never leaves a truncated day file.
     atomicWrite(
       path,
       keptLines.length === 0 ? '' : `${keptLines.join('\n')}\n`,
@@ -199,7 +199,7 @@ export const trimStatsAndThreatLogs = (
   }
 
   // /var/lib/nxd-threats/<date>.log: queried names expire with the same
-  // 90-day window. Whole files are removed; nothing is kept inside them.
+  // 90-day window. whole files are removed; nothing is kept inside them.
   let threatFileNames: string[];
   try {
     threatFileNames = readdirSync(context.threatsDir);
@@ -215,15 +215,15 @@ export const trimStatsAndThreatLogs = (
       try {
         unlinkSync(`${context.threatsDir}/${fileName}`);
       } catch {
-        // An unreadable entry stays; the file is data, not a crash cause.
+        // an unreadable entry stays; the file is data, not a crash cause.
       }
     }
   }
 };
 
-// Remove the rows matching rowPattern from every past day file in
-// dirPath; today's file is left alone. Only names with the given
-// extension and no leading dot are read, in sorted order. A file with
+// remove the rows matching rowPattern from every past day file in
+// dirPath; today's file is left alone. only names with the given
+// extension and no leading dot are read, in sorted order. a file with
 // no matching row is untouched; the rewrite keeps rows
 // newline-terminated and writes an empty file when no rows remain.
 const deleteMatchingRowsFromPastDayFiles = (
@@ -236,7 +236,7 @@ const deleteMatchingRowsFromPastDayFiles = (
   try {
     fileNames = readdirSync(dirPath);
   } catch {
-    return; // An unreadable directory has nothing to do.
+    return; // an unreadable directory has nothing to do.
   }
 
   const matchingFileNames = fileNames
@@ -248,23 +248,23 @@ const deleteMatchingRowsFromPastDayFiles = (
 
   for (const fileName of matchingFileNames) {
     if (fileName === todayFileName) {
-      continue; // Today's file is never rewritten.
+      continue; // today's file is never rewritten.
     }
 
     const path = `${dirPath}/${fileName}`;
     const text = readIfExists(path);
     if (text === null) {
-      continue; // Missing or unreadable files are skipped.
+      continue; // missing or unreadable files are skipped.
     }
 
     const lines = splitOutputLines(text);
     if (!lines.some((line) => rowPattern.test(line))) {
-      continue; // No matching row means the file stays untouched.
+      continue; // no matching row means the file stays untouched.
     }
 
     const keptLines = lines.filter((line) => !rowPattern.test(line));
-    // Kept lines each get a newline; an empty result leaves an empty
-    // file. The write is atomic so a crash never leaves a truncated
+    // kept lines each get a newline; an empty result leaves an empty
+    // file. the write is atomic so a crash never leaves a truncated
     // day file.
     atomicWrite(
       path,
@@ -274,8 +274,8 @@ const deleteMatchingRowsFromPastDayFiles = (
   }
 };
 
-// Remove one user's rows from past days' stats files; today's file is left
-// for dnsdist to update itself. Account and user names are [a-z0-9] by
+// remove one user's rows from past days' stats files; today's file is left
+// for dnsdist to update itself. account and user names are [a-z0-9] by
 // validation, so the key needs no regex escaping.
 export const deleteUserStatsRows = (
   context: ServerContext,
@@ -292,7 +292,7 @@ export const deleteUserStatsRows = (
   );
 };
 
-// Remove one user's rows from past days' threat log files; today's file is
+// remove one user's rows from past days' threat log files; today's file is
 // left alone.
 export const deleteUserThreatLogLines = (
   context: ServerContext,
@@ -311,7 +311,7 @@ export const deleteUserThreatLogLines = (
   );
 };
 
-// Parse `/run/dnsdist/doh`: dnsdist's per-minute DoH request buckets plus the
+// parse `/run/dnsdist/doh`: dnsdist's per-minute DoH request buckets plus the
 // last hit (`last=<epoch>` then one `<minute-epoch>=<count>` line each, a
 // 24-hour window written by maintenance()). `last=0` reads as never.
 export const parseDohDump = (
@@ -335,10 +335,10 @@ export const parseDohDump = (
   return { buckets, lastTimestamp };
 };
 
-// Count the new DoH requests since `previousBuckets` and update it to the
-// new snapshot; live's per-window poll passes the same map each time. A
-// bucket only grows while its minute is live, and a key dropped by the
-// 24-hour rotation is forgotten. If the count drops while the key stays,
+// count the new DoH requests since `previousBuckets` and update it to the
+// new snapshot; live's per-window poll passes the same map each time.
+// a bucket only grows while its minute is live, and a key dropped by the
+// 24-hour rotation is forgotten. if the count drops while the key stays,
 // dnsdist restarted and its in-memory buckets reset, so the lower count is
 // all new requests rather than a negative delta.
 export const updateDohBucketsAndCountNewRequests = (

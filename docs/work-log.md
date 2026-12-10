@@ -1,3 +1,41 @@
+## [2026-12-10 13:20] [nxd] [main] core boring batch 17 — rate and usage data
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 17 covers `core/dnsdist/ratelimit.ts`, `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts` and `core/system/status-stats.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-17-rate-usage-data.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-17-rate-usage-data.md) — owner pre-approved implementation; Complexity 3, plan review skipped per the Complexity 1-3 rule with the agent checklist run; `check-plan.sh` prints `plan ok`.
+- Flatten the nested value parse in `parseRateLimitEntries` and lowercase plain-English comments; the plan's second simplification was reverted after review proved it changed behavior.
+- Strict TypeScript typing stays; no `any` drift and no file read, aggregation, retention rule, stats.json output, or error change.
+
+**Walkthrough Summary**:
+- `core/dnsdist/ratelimit.ts` `parseRateLimitEntries` now computes `remainder`, `secondEqualsIndex`, and `value` as flat statements instead of nested `if` blocks; `{key, value}` output is identical for every line shape.
+- Change review round 1 caught that `num: parseLeadingNumber(value)` was not identical to `parseLeadingNumber(`${value} ${key}`)`: `parseLeadingNumber` skips leading whitespace, so an empty value with a digit-leading key parsed the key's digits. The combined-string parse was restored; the plan was updated to record the revert.
+- Plain-English comments lowercased across `ratelimit.ts`, `stats.ts`, `usage.ts`, and `status-stats.ts`; `_all`, `DoH`, `dnsdist`, `maintenance()`, `NxdError`, `accountId`, and other technical names keep their real casing.
+- The roadmap completion-pass status now reads `B1-B17 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all four batch files — command output this session.
+- Verified: focused tests pass 31/31 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 found 1 medium (reverted), round 2 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 17
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/dnsdist/{ratelimit,stats,usage}.ts, core/system/status-stats.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-17-rate-usage-data.md
+
 ## [2026-12-10 13:01] [nxd] [main] core boring batch 16 — dnsdist service operations
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 16 covers `core/dnsdist/dnsdist.ts`, `core/dnsdist/certs.ts`, `core/dnsdist/debug.ts` and `core/dnsdist/limits.ts`.

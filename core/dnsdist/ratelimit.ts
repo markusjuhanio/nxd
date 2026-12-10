@@ -1,6 +1,6 @@
 // core/dnsdist/ratelimit.ts — read side of /run/dnsdist/ratelimit.stats:
 // "key=value" lines; the key is "ip" or the "account/user/profile" stats
-// key. Account-limit refusals bump the profile key too.
+// key. account-limit refusals bump the profile key too.
 import type { ServerContext } from '../runtime/context.ts';
 
 import {
@@ -11,40 +11,35 @@ import {
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface RateLimitEntry {
-  key: string; // The raw second field of the sorted "value key" line.
-  value: string; // The raw first field, not numeric-normalized.
+  key: string; // the raw second field of the sorted "value key" line.
+  value: string; // the raw first field, not numeric-normalized.
 }
 
 export interface RateLimitStats {
   entries: RateLimitEntry[];
-  ip: number; // Sum of the values keyed 'ip'.
-  user: number; // Sum of the values keyed anything else.
+  ip: number; // sum of the values keyed 'ip'.
+  user: number; // sum of the values keyed anything else.
 }
 
-// Parse the "key=value" lines shared by this reader and live's LIMIT poll.
-// The key ends at the first '=' and the value at the second '='; a line
-// without '=' gets an empty value. A trailing newline does not create an
+// parse the "key=value" lines shared by this reader and live's LIMIT poll.
+// the key ends at the first '=' and the value at the second '='; a line
+// without '=' gets an empty value. a trailing newline does not create an
 // empty record, but empty lines in the middle do produce ''/'' rows.
 export const parseRateLimitEntries = (text: string): RateLimitEntry[] => {
   const lines = splitOutputLines(text);
   return lines.map((line) => {
     const firstEqualsIndex = line.indexOf('=');
     const key = firstEqualsIndex < 0 ? line : line.slice(0, firstEqualsIndex);
-    let value = '';
-    if (firstEqualsIndex >= 0) {
-      const remainder = line.slice(firstEqualsIndex + 1);
-      const secondEqualsIndex = remainder.indexOf('=');
-      if (secondEqualsIndex < 0) {
-        value = remainder;
-      } else {
-        value = remainder.slice(0, secondEqualsIndex);
-      }
-    }
+    const remainder =
+      firstEqualsIndex < 0 ? '' : line.slice(firstEqualsIndex + 1);
+    const secondEqualsIndex = remainder.indexOf('=');
+    const value =
+      secondEqualsIndex < 0 ? remainder : remainder.slice(0, secondEqualsIndex);
     return { key, value };
   });
 };
 
-// An unreadable file returns all zeros and no rows.
+// an unreadable file returns all zeros and no rows.
 export const readRateLimit = (context: ServerContext): RateLimitStats => {
   const result: RateLimitStats = { entries: [], ip: 0, user: 0 };
   if (!isReadableFile(context.ratelimitStats)) {
@@ -57,7 +52,7 @@ export const readRateLimit = (context: ServerContext): RateLimitStats => {
 
   const sortableRows: { line: string; num: number }[] = [];
   for (const { key, value } of parseRateLimitEntries(text)) {
-    // The sums use the parsed key and value directly.
+    // the sums use the parsed key and value directly.
     if (key === 'ip') {
       result.ip += parseLeadingNumber(value);
     } else {
@@ -69,7 +64,7 @@ export const readRateLimit = (context: ServerContext): RateLimitStats => {
     });
   }
 
-  // Sort the "value key" lines by number, descending.
+  // sort the "value key" lines by number, descending.
   sortByNumberDescending(sortableRows);
 
   result.entries = sortableRows.map((sortableRow) => {

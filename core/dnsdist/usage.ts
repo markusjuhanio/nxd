@@ -1,6 +1,6 @@
 // core/dnsdist/usage.ts — the typed read behind the `usage` command, later
-// consumed by the API. Aggregation sums the per-day stats files over the
-// store's profile rows plus the rate-limit refusal counters. Stats-off rows
+// consumed by the API. aggregation sums the per-day stats files over the
+// store's profile rows plus the rate-limit refusal counters. stats-off rows
 // keep their totals and flag for the printer.
 import type { ServerContext } from '../runtime/context.ts';
 import type { RateLimitStats } from './ratelimit.ts';
@@ -20,22 +20,22 @@ export interface UsageRow {
 }
 
 export interface UsageAccount {
-  account: string; // Missing or empty account maps to 'unknown'.
+  account: string; // missing or empty account maps to 'unknown'.
   blocked: number;
   queries: number;
   rows: UsageRow[];
 }
 
 export interface UsageData {
-  accounts: UsageAccount[]; // First-seen store-row order; callers sort.
+  accounts: UsageAccount[]; // first-seen store-row order; callers sort.
   days: number;
-  firstDay: string | null; // Oldest existing stats date; null means no data.
+  firstDay: string | null; // oldest existing stats date; null means no data.
   limits: RateLimitStats;
   total: StatsTotals;
-  windowStart: string; // Date a full window would start at (days - 1 ago).
+  windowStart: string; // date a full window would start at (days - 1 ago).
 }
 
-// Return the usage report's data: per-account query/block sums with
+// return the usage report's data: per-account query/block sums with
 // per-key rows, the _all total and the refusal counters.
 export const getUsage = (
   context: ServerContext,
@@ -52,12 +52,12 @@ export const getUsage = (
 
   const nowMilliseconds = context.dependencies.nowMilliseconds ?? Date.now();
 
-  // The oldest existing day in the window; null means no data.
+  // the oldest existing day in the window; null means no data.
   const statsFiles = listStatsDayFiles(context, days, nowMilliseconds);
   const firstDay =
     statsFiles.length === 0 ? null : statsFiles[statsFiles.length - 1].date;
 
-  // The stats-off set over the store's profile rows in sequence order,
+  // the stats-off set over the store's profile rows in sequence order,
   // keyed by the current slash-separated account/user/profile form.
   const statsOffKeys = new Set<string>();
   for (const profileRow of readProfiles(context, accountId)) {
@@ -73,7 +73,7 @@ export const getUsage = (
   const sumForKey = (key: string): { blocked: number; queries: number } =>
     totalsByKey.get(key) ?? { blocked: 0, queries: 0 };
 
-  // Per-account totals plus one row per user/profile key.
+  // per-account totals plus one row per user/profile key.
   const accountsByName = new Map<string, UsageAccount>();
   const seenRows = new Set<string>();
   for (const profileRow of readProfiles(context, accountId)) {
@@ -110,14 +110,14 @@ export const getUsage = (
     });
   }
 
-  // Scope to one account when accountId is present; unscoped, the total is
+  // scope to one account when accountId is present; unscoped, the total is
   // `_all` and the limits are the full readRateLimit result.
   const scopedTotal = { ...sumForKey('_all') };
   let scopedLimits = { ...readRateLimit(context) };
 
   if (accountId) {
-    // The scoped total sums every stats key under the account's `acct/`
-    // prefix — deleted profiles still count. Stats-off queries live only
+    // the scoped total sums every stats key under the account's `acct/`
+    // prefix — deleted profiles still count. stats-off queries live only
     // in _all and cannot be split per account, so they stay out of the
     // scoped total.
     let queries = 0;
@@ -146,7 +146,7 @@ export const getUsage = (
     };
   }
 
-  // The rate-limit refusal counters.
+  // the rate-limit refusal counters.
   return {
     accounts: [...accountsByName.values()],
     days,
