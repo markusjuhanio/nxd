@@ -9,6 +9,9 @@ export const buildDohUrl = (sniHost: string): string => {
   return `https://${sniHost}${DOH_PATH}`;
 };
 
+// the fixed 'example.com A' wire query, base64url'd — appended to ?dns= verbatim
+export const DOH_PROBE_QUERY = 'AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
+
 // the mobileconfig file name shared by every renderer and the Caddy route.
 export const MOBILECONFIG_FILE_NAME = 'nxd_doh.mobileconfig';
 

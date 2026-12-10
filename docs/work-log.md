@@ -1,3 +1,43 @@
+## [2026-12-10 13:31] [nxd] [main] core boring batch 19 — check probes and machine data
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 19 covers `core/checks/machine.ts`, `core/checks/probes.ts`, `core/checks/ports.ts`, `core/checks/iptag.ts`, plus the shared `DOH_PROBE_QUERY` home in `core/pure/doh.ts` and its consumer `core/profiles/lifecycle.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-19-check-probes-machine.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-19-check-probes-machine.md) — owner pre-approved implementation; Complexity 3, plan review skipped per the Complexity 1-3 rule with the agent checklist run; `check-plan.sh` prints `plan ok`.
+- Share the fixed DoH probe query via `core/pure/doh.ts`, flatten `processCommandName`'s tail ternary, move `pid` below its digit guard, and swap the ports-suffix `reduce` for `map`+`join`; lowercase plain-English comments.
+- Strict TypeScript typing stays; probe arguments, parsers, cache behavior, and rendered output are unchanged.
+
+**Walkthrough Summary**:
+- `core/pure/doh.ts` gains `DOH_PROBE_QUERY` (the base64url `example.com` A query); `core/checks/probes.ts` and `core/profiles/lifecycle.ts` (`PROBE_QUERY = `dns=${DOH_PROBE_QUERY}``) build byte-identical URLs from it — the local literal copies are gone.
+- `core/checks/machine.ts` `processCommandName` now uses two guard clauses instead of a nested ternary; `findTopProcess` computes `pid` only after the digit guard.
+- `core/checks/probes.ts` `findUnexpectedListeningPorts` builds the UNEXPECTED suffix with `map`+`join('')` — same sorted `portKey ` strings, same empty case.
+- Plain-English comments lowercased across `machine.ts`, `probes.ts`, `ports.ts`, `iptag.ts`; `MemAvailable`, `DoH`, `DoT`, `DNSSEC`, `UFW`, `UNEXPECTED`, operator names, and other technical names keep real casing.
+- Change review round 1 found 1 style — two missed spots in `ports.ts` ("One journal fetch", "Throws ExecError"); both lowercased.
+- The roadmap completion-pass status now reads `B1-B19 done`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all six touched files — command output this session.
+- Verified: focused tests pass 55/55 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review 1 style finding, fixed in place — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 19
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/checks/{machine,probes,ports,iptag}.ts, core/pure/doh.ts, core/profiles/lifecycle.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-19-check-probes-machine.md
+
 ## [2026-12-10 13:16] [nxd] [main] core boring batch 18 — check collectors
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 18 covers `core/checks/check.ts`, `core/checks/details.ts`, `core/checks/domain.ts` and `core/checks/profile.ts`.

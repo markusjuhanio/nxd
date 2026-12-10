@@ -1,6 +1,6 @@
 // core/checks/iptag.ts — a short name for an IP ("home", a
 // PTR-derived operator label, or the last two host labels cut to 10).
-// Results are cached per IP in-process.
+// results are cached per IP in-process.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { programPaths } from '../runtime/bin.ts';
@@ -50,7 +50,7 @@ export interface IpTagger {
   tagIp(ip: string): Promise<string>;
 }
 
-// The DOMAIN→homeip dig runs once (reads config.env); each tagIp() is
+// the DOMAIN→homeip dig runs once (reads config.env); each tagIp() is
 // cached per IP.
 export const createIpTagger = async (
   context: ServerContext,

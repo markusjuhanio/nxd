@@ -20,7 +20,7 @@ import {
   deleteUserStatsRows,
   deleteUserThreatLogLines,
 } from '../dnsdist/stats.ts';
-import { buildDohUrl, DOH_PATH } from '../pure/doh.ts';
+import { buildDohUrl, DOH_PATH, DOH_PROBE_QUERY } from '../pure/doh.ts';
 import { profileKey, userKey } from '../pure/format.ts';
 import {
   isValidAccountId,
@@ -54,7 +54,7 @@ import { requireUser } from '../users/users.ts';
 import { updateProfile } from './mobileconfig.ts';
 
 // the fixed wire query the DoH probe sends (a example.com A lookup)
-const PROBE_QUERY = 'dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
+const PROBE_QUERY = `dns=${DOH_PROBE_QUERY}`;
 
 // curl's exit codes for the transport failures the DoH probe can hit;
 // the probe failure surfaces as a curl-shaped ExecError.

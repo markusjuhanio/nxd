@@ -1,5 +1,5 @@
 // core/checks/machine.ts — /proc readers and tool-output parsers
-// shared by check-all and check-details. Readers spawn or read
+// shared by check-all and check-details. readers spawn or read
 // files; parsers stay pure for tests.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,10 +17,10 @@ import { readIfExists } from '../runtime/fsx.ts';
 
 // self pids
 
-// The monitor's own pid plus its ancestor chain via /proc/*/status
-// PPid. The monitor's own processes must stay out of the process
+// the monitor's own pid plus its ancestor chain via /proc/*/status
+// PPid. the monitor's own processes must stay out of the process
 // lists and under Node their comm is `node`, so a name match cannot
-// catch them — the pid exclusion does. Without /proc the chain
+// catch them — the pid exclusion does. without /proc the chain
 // degrades to the process itself.
 export const collectOwnProcessIds = (): Set<number> => {
   const pids = new Set<number>();
@@ -47,7 +47,7 @@ export const collectOwnProcessIds = (): Set<number> => {
 
 // used/total in MB from MemTotal/MemFree/Buffers/Cached/SReclaimable
 // (missing fields count as 0), available = MemAvailable, swap used =
-// SwapTotal-SwapFree, kB truncated to MB. A missing MemAvailable or
+// SwapTotal-SwapFree, kB truncated to MB. a missing MemAvailable or
 // SwapTotal reads as null so a warn never compares a coerced 0.
 export const parseMemoryInfo = (
   text: string,
@@ -194,7 +194,7 @@ export const readThrottleCount = (
 
 // `smartctl -H -A` attribute table: name → raw 10th-field string,
 // kept verbatim — no numeric coercion here, empty does not default
-// either. The overall-health 'PASSED' lines are counted separately.
+// either. the overall-health 'PASSED' lines are counted separately.
 export const parseSmartctlOutput = (
   text: string,
 ): { attributes: Map<string, string>; passedCount: number } => {
@@ -256,7 +256,7 @@ export const readSensorsOutput = async (
 };
 
 // the single number of a --output= column (avail, pcent) — the digits
-// of the last line. No digits → NaN: numeric compares against NaN are
+// of the last line. no digits → NaN: numeric compares against NaN are
 // false, so a missing value never trips a threshold.
 export const parseDfLastLineNumber = (text: string): number => {
   const last = text.replace(/\n+$/, '').split('\n').at(-1) ?? '';
@@ -293,7 +293,7 @@ export const readDfOutput = async (
   }
 };
 
-// First process row of the second `top -bn2` snapshot whose comm
+// first process row of the second `top -bn2` snapshot whose comm
 // misses the kernel/command exclusion prefix; the monitor's own pids
 // are excluded too (see collectOwnProcessIds). "comm cpu%" or null.
 const TOP_PROCESS_EXCLUSIONS =
@@ -314,10 +314,10 @@ export const findTopProcess = (
     }
 
     const fields = line.trim().split(/\s+/);
-    const pid = Number(fields[0]);
     if (!/^[0-9]+$/.test(fields[0] ?? '')) {
       continue;
     }
+    const pid = Number(fields[0]);
 
     const commandName = fields[11] ?? '';
     if (TOP_PROCESS_EXCLUSIONS.test(commandName) || selfPids.has(pid)) {
@@ -354,7 +354,10 @@ const processCommandName = (comm: string, args: string): string => {
     return comm;
   }
   const match = /(?:^|\s)(\S+\.ts)(?=\s|$)/.exec(args);
-  return match === null ? comm : (match[1].split('/').pop() ?? comm);
+  if (match === null) {
+    return comm;
+  }
+  return match[1].split('/').pop() ?? comm;
 };
 
 export const parseTopMemoryProcesses = (

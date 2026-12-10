@@ -1,7 +1,7 @@
 // core/checks/probes.ts — the network and file probes the health
-// report runs. The DoH probe runs over node:http2 (dnsdist's DoH is
+// report runs. the DoH probe runs over node:http2 (dnsdist's DoH is
 // h2-only), the DoT wire probe over node:tls; both are injectable for
-// tests. Related helpers: core/dnsdist/certs.ts, core/dnsdist/doh.ts,
+// tests. related helpers: core/dnsdist/certs.ts, core/dnsdist/doh.ts,
 // core/system/caddy.ts, core/system/updates.ts, core/runtime/fsx.ts.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,7 +12,11 @@ import type { CaddyLogEntry } from '../system/caddy.ts';
 
 import { probeDohHttpStatus } from '../dnsdist/doh.ts';
 import { buildDotQueryFrame } from '../dnsdist/dot.ts';
-import { DOH_PATH, MOBILECONFIG_FILE_NAME } from '../pure/doh.ts';
+import {
+  DOH_PATH,
+  DOH_PROBE_QUERY,
+  MOBILECONFIG_FILE_NAME,
+} from '../pure/doh.ts';
 import {
   compareStrings,
   parseLeadingNumber,
@@ -29,11 +33,7 @@ import { parseCaddyLogEntry, readCaddyLogLinesSince } from '../system/caddy.ts';
 
 // DoH probe
 
-// the fixed 'example.com A' wire query, base64url'd (it is appended
-// to ?dns= verbatim)
-const DOH_QUERY = 'AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
-
-// Minimal https surface — tests inject a fake; the real one wraps
+// minimal https surface — tests inject a fake; the real one wraps
 // node:http2: TCP to loopback :443 — Caddy's DoH route, the path
 // clients actually use — SNI and :authority for the profile's DoT
 // name, the credential.
@@ -63,7 +63,7 @@ export const probeDohStatusCode = async (options: {
   const request = options.request ?? requestDohStatusWithNode;
   try {
     const response = await request({
-      path: `${DOH_PATH}?dns=${DOH_QUERY}`,
+      path: `${DOH_PATH}?dns=${DOH_PROBE_QUERY}`,
       sni: options.sni,
       timeoutMilliseconds: 5000,
     });
@@ -75,12 +75,12 @@ export const probeDohStatusCode = async (options: {
 
 // DoT wire probe
 
-// The wire query: id 0x1234 / example.com A with an EDNS OPT record
-// like a real client. The DNS4EU fallback drops EDNS-less TCP
+// the wire query: id 0x1234 / example.com A with an EDNS OPT record
+// like a real client. the DNS4EU fallback drops EDNS-less TCP
 // queries, so a bare query would false-fail while unbound is down.
 const DOT_PROBE_QUERY = buildDotQueryFrame('example.com');
 
-// Returns the first reply bytes (only the first 6 are read)
+// returns the first reply bytes (only the first 6 are read)
 // or null when nothing arrives inside the 2 s window.
 export type DotWireProbe = (servername: string) => Promise<Buffer | null>;
 
@@ -123,7 +123,7 @@ const queryDotWireWithNode: DotWireProbe = (servername) => {
   });
 };
 
-// OK when the first 6 reply bytes match ^[0-9a-f]{4}123481 (length,
+// ok when the first 6 reply bytes match ^[0-9a-f]{4}123481 (length,
 // id 0x1234, flags 0x81..)
 export const probeDotWireReply = async (options: {
   sni: string;
@@ -266,7 +266,7 @@ export const readWireGuardPeerCounts = async (
 
 // profile signing age
 
-// Oldest /srv/profile/*/nxd_doh.mobileconfig mtime in days, or null when
+// oldest /srv/profile/*/nxd_doh.mobileconfig mtime in days, or null when
 // the glob is empty — null means no profile-old warn, and the row
 // prints `oldest signed d ago` with an empty age.
 export const readOldestProfileAgeDays = (
@@ -332,11 +332,11 @@ export const collectCaddyLogEntries = (
 
 // listening ports
 
-// The allowlist names the sockets expected to listen on the server.
+// the allowlist names the sockets expected to listen on the server.
 const EXPECTED_LISTENING_PORTS =
   ' tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8053 tcp/8080 tcp/8853 udp/53 udp/443 udp/5335 udp/51820 ';
 
-// Listening sockets below port 32768 outside
+// listening sockets below port 32768 outside
 // EXPECTED_LISTENING_PORTS, sorted unique — the UNEXPECTED value
 // verbatim ("k " per hit, trailing space included); check-all prints
 // "NEW $UNEXPECTED". null when `ss` itself failed (spawn error,
@@ -379,5 +379,6 @@ export const findUnexpectedListeningPorts = async (
 
   return [...seen]
     .sort(compareStrings)
-    .reduce((text, portKey) => `${text}${portKey} `, '');
+    .map((portKey) => `${portKey} `)
+    .join('');
 };

@@ -1,13 +1,13 @@
 // core/checks/ports.ts — kernel-journal line filters shared by the
 // checks: dropped connections, accepted/blocked DoT counts and
-// dnsdist's outbound blocks. One journal fetch filtered in place;
+// dnsdist's outbound blocks. one journal fetch filtered in place;
 // a journalctl failure propagates.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { readCheckWindowStart, readKernelJournalLines } from './since.ts';
 
 // 'UFW BLOCK' lines minus the private-source/SPT/DPT/ICMP exclusions.
-// The exclusion patterns keep their trailing space
+// the exclusion patterns keep their trailing space
 // ('SPT=(80|443|853) '); the SRC= exclusion's dots match literally — a
 // dead corner either way for real IP fields.
 export const filterDroppedFirewallLines = (lines: string[]): string[] => {
@@ -46,7 +46,7 @@ export const filterBlockedDotLines = (lines: string[]): string[] => {
   );
 };
 
-// the dropped-connections list for the reporting window. Throws
+// the dropped-connections list for the reporting window. throws
 // ExecError when the journal cannot be read — the command maps that to
 // the child's exit code (nonzero only means "log unreadable").
 export const listDroppedFirewallLines = async (
