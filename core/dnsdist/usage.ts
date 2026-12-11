@@ -1,7 +1,3 @@
-// core/dnsdist/usage.ts — the typed read behind the `usage` command, later
-// consumed by the API. aggregation sums the per-day stats files over the
-// store's profile rows plus the rate-limit refusal counters. stats-off rows
-// keep their totals and flag for the printer.
 import type { ServerContext } from '../runtime/context.ts';
 import type { RateLimitStats } from './ratelimit.ts';
 import type { StatsTotals } from './stats.ts';
@@ -70,8 +66,9 @@ export const getUsage = (
 
   const totalsByKey = sumStatsByKey(context, days, nowMilliseconds);
 
-  const sumForKey = (key: string): { blocked: number; queries: number } =>
-    totalsByKey.get(key) ?? { blocked: 0, queries: 0 };
+  const sumForKey = (key: string): { blocked: number; queries: number } => {
+    return totalsByKey.get(key) ?? { blocked: 0, queries: 0 };
+  };
 
   // per-account totals plus one row per user/profile key.
   const accountsByName = new Map<string, UsageAccount>();

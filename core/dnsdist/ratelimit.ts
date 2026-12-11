@@ -1,6 +1,3 @@
-// core/dnsdist/ratelimit.ts — read side of /run/dnsdist/ratelimit.stats:
-// "key=value" lines; the key is "ip" or the "account/user/profile" stats
-// key. account-limit refusals bump the profile key too.
 import type { ServerContext } from '../runtime/context.ts';
 
 import {

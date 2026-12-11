@@ -1,6 +1,3 @@
-// core/dnsdist/certs.ts — wildcard-certificate helpers behind check-all,
-// check-details and sync-dnsdist-cert: end date read, days-left count,
-// Caddy ACME path.
 import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,7 +20,10 @@ export const readCertificateEndDate = (certificatePath: string): string => {
 // OpenSSL's date text as epoch seconds; a parse failure reads as 0.
 export const parseCertificateEndDateSeconds = (endDateText: string): number => {
   const milliseconds = Date.parse(endDateText);
-  return Number.isNaN(milliseconds) ? 0 : Math.floor(milliseconds / 1000);
+  if (Number.isNaN(milliseconds)) {
+    return 0;
+  }
+  return Math.floor(milliseconds / 1000);
 };
 
 // the Caddy wildcard certificate path: a literal `wildcard_.` prefix plus the
@@ -47,9 +47,10 @@ export const readCertificateDaysLeft = (
   nowSeconds: number,
 ): number | null => {
   const endDateText = readCertificateEndDate(certificatePath);
-  return endDateText === ''
-    ? null
-    : Math.trunc(
-        (parseCertificateEndDateSeconds(endDateText) - nowSeconds) / 86400,
-      );
+  if (endDateText === '') {
+    return null;
+  }
+  return Math.trunc(
+    (parseCertificateEndDateSeconds(endDateText) - nowSeconds) / 86400,
+  );
 };

@@ -1,4 +1,4 @@
-// core/dnsdist/doh.ts — the DoH client-path HTTP probe. dnsdist's DoH is
+// DoH client-path HTTP probe. dnsdist's DoH is
 // HTTP/2-only (the nghttp2 backend answers HTTP/1.1 with 505): the probe
 // negotiates h2 through ALPN on a TLS socket to loopback :443 — Caddy's
 // wildcard DoH route forwards h2c to dnsdist :8053. the profile SNI stays

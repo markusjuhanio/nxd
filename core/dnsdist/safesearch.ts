@@ -1,7 +1,3 @@
-// core/dnsdist/safesearch.ts — the kids SafeSearch spoof list: the canonical
-// engine addresses dnsdist answers with. the hourly job resolves them through
-// the local unbound into the store's safesearch table, which feeds
-// config.cdb's `safe/<target>` keys.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { compareStrings } from '../pure/format.ts';

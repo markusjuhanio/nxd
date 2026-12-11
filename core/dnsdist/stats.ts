@@ -1,7 +1,3 @@
-// core/dnsdist/stats.ts — the daily /var/lib/nxd-stats/YYYY-MM-DD.stats
-// files dnsdist writes: "<account>/<user>/<profile> <queries> <blocked>"
-// rows plus the "_all" total. reads, name-matches, sums, drops one user's
-// rows, and trims old files.
 import { readdirSync, unlinkSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';

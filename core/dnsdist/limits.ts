@@ -1,7 +1,3 @@
-// core/dnsdist/limits.ts — the limits table's read helpers and the apply
-// path shared by rate-limit, add-user, del-user and add-account. the limits
-// table in /var/lib/nxd/data.sqlite is authoritative: applyRateLimit writes
-// the row through writeStore (BEGIN IMMEDIATE → audit → bundle republish).
 import type { ServerContext } from '../runtime/context.ts';
 
 import { parseInt64 } from '../pure/validate.ts';
@@ -24,7 +20,10 @@ export const readLimitValue = (
   key: string,
 ): string | undefined => {
   const value = limits.get(key);
-  return value === undefined || value === '' ? undefined : value;
+  if (value === undefined || value === '') {
+    return undefined;
+  }
+  return value;
 };
 
 // read the limits table into the flat map shape the readers use. values stay

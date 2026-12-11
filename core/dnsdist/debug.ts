@@ -1,8 +1,3 @@
-// core/dnsdist/debug.ts — the debug_expiries write path used by debug-user
-// and the expiry read behind debug-log. setDebugMode commits one writeStore
-// transaction (target user's rows and every expired row deleted, new expiry
-// inserted) and republishes the bundle; getDebugState reads debug_expiries,
-// last row in sequence wins.
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';

@@ -1,5 +1,4 @@
-// core/dnsdist/dot.ts — an in-process DoT A query against dnsdist's
-// loopback :853 listener; in-process so the profile's DoT name never
+// in-process DoT A query against dnsdist's loopback :853 listener; in-process so the profile's DoT name never
 // reaches a child's argv. the wire shape is shared with the DoT probe
 // in core/checks/probes.ts: id 0x1234, RD, one A question and an EDNS
 // OPT trailer — the DNS4EU fallback drops EDNS-less TCP queries.

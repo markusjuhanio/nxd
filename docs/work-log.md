@@ -1,3 +1,36 @@
+## [2026-12-11 20:53] [nxd] [main] core boring domain refactor D8 — dnsdist modules
+
+**Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/dnsdist/`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-domain-08-dnsdist.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-08-dnsdist.md) — Complexity 2/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Clean all ten `core/dnsdist/` files with zero behavior change.
+
+**Walkthrough Summary**:
+- Removed redundant file headers across `core/dnsdist/`, replaced return ternaries in `certs.ts` and `limits.ts` with explicit guard clauses, and converted `sumForKey` in `usage.ts` to block-body arrow.
+- Fixed 1 low finding from `full-review` (duplicated phrase in `doh.ts:1` header comment).
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok`, `node --check` clean, `tsc --noEmit`, `eslint .`, `prettier --check core/dnsdist/`, and `npm test` (801/801 passing).
+- Verified: independent change review (`full-review` profile) — 1 low finding fixed (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved.
+
+**Current Status / TODOs**:
+- [x] plan approval, implement D8, verification suite green, independent change review, commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/dnsdist/{certs,debug,dnsdist,doh,dot,limits,ratelimit,safesearch,stats,usage}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-08-dnsdist.md
+**Git Context**: base `3b99090`
+**Cycle**: Started 2026-12-11 20:49; Finished 2026-12-11 20:53; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (can wait until series completes)
+**Status**: Done
+
 ## [2026-12-11 20:48] [nxd] [main] core boring domain refactor D7 — users and profiles modules
 
 **Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/users/` and `core/profiles/`.
