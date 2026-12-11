@@ -1,6 +1,3 @@
-// core/system/caddy.ts — rebuild Caddy with the ovh and layer4 plugins
-// via xcaddy and swap the binary safely: caddy.prev backup, restored
-// when the new binary does not stay active.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

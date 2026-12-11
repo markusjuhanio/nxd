@@ -1,8 +1,3 @@
-// core/system/events.ts — real-time view of DoT, VPN, web, firewall and
-// rate-limit events. streams run as stream() children with JS line
-// parsers, polls run as intervals; stream()'s killOnExit kills all on
-// exit/signals. one journalctl -k stream feeds the kernel-log matchers;
-// access-log lines parse through parseCaddyLogEntry.
 import type { ServerContext } from '../runtime/context.ts';
 import type { StreamHandle } from '../runtime/exec-stream.ts';
 
@@ -36,7 +31,10 @@ const stripControlCharacters = (text: string): string => {
 const WEB_URI_MAX_LENGTH = 28;
 const TEXT_MAX_LENGTH = 36;
 const clipToMaxLength = (text: string, maxLength: number): string => {
-  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}~` : text;
+  if (text.length > maxLength) {
+    return `${text.slice(0, maxLength - 1)}~`;
+  }
+  return text;
 };
 
 // the poll intervals: ratelimit.stats deltas, WireGuard handshakes, and
@@ -101,7 +99,10 @@ export const createDohRequestWindow = (
     const requestCount = accumulatedRequests;
     accumulatedRequests = 0;
     since = now;
-    return requestCount > 0 ? requestCount : null;
+    if (requestCount > 0) {
+      return requestCount;
+    }
+    return null;
   };
 };
 

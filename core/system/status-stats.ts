@@ -1,6 +1,3 @@
-// core/system/status-stats.ts — _all service totals for the public page,
-// every minute: today/7/30/all-time plus the first stats day. kept in
-// /run, served by Caddy at /stats.json only while the page is on.
 import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -45,7 +42,7 @@ export const writePublicStats = (context: ServerContext): void => {
         .sort(compareStrings)[0]
         ?.slice(0, 10) ?? '';
   } catch {
-    /* unreadable dir → empty */
+    // unreadable dir → empty
   }
   if (firstStatsDate === '') {
     firstStatsDate = formatLocalDate(nowMilliseconds);

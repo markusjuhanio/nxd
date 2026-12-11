@@ -1,6 +1,3 @@
-// core/system/wireguard.ts — PiVPN WireGuard shared-key inventory,
-// rotation, verification and rollback. secrets stay in process memory and
-// root-only files; output carries states and paths only.
 import {
   chmodSync,
   chownSync,
@@ -365,7 +362,10 @@ const readKeyFilePreSharedKey = (path: string): string | null => {
     return null;
   }
   const value = text.trim();
-  return value === '' ? null : value;
+  if (value === '') {
+    return null;
+  }
+  return value;
 };
 
 const readClientPreSharedKey = (path: string): string | null => {
@@ -391,7 +391,10 @@ const keyFileState = (
   if (text === null) {
     return 'missing';
   }
-  return text.trim() === expected ? 'ok' : 'different';
+  if (text.trim() === expected) {
+    return 'ok';
+  }
+  return 'different';
 };
 
 const clientConfigState = (
@@ -407,7 +410,10 @@ const clientConfigState = (
     if (preSharedKey === null) {
       return 'missing';
     }
-    return preSharedKey === expected ? 'ok' : 'different';
+    if (preSharedKey === expected) {
+      return 'ok';
+    }
+    return 'different';
   } catch {
     return 'different';
   }
@@ -666,7 +672,10 @@ const rollbackPreSharedKeyFilesAndRuntime = async (
   } catch (err) {
     problems.push(errorText(err));
   }
-  return problems.length === 0 ? null : problems.join('; ');
+  if (problems.length === 0) {
+    return null;
+  }
+  return problems.join('; ');
 };
 
 // write the new key everywhere, then roll back to the previous key when

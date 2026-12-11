@@ -370,7 +370,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **D8 `core/dnsdist/`** (10 files) — done 2026-12-11: `certs.ts`, `debug.ts`, `dnsdist.ts`, `doh.ts`, `dot.ts`, `limits.ts`, `ratelimit.ts`, `safesearch.ts`, `stats.ts`, `usage.ts`
 - **D9 `core/checks/`** (12 files) — done 2026-12-11: `check.ts`, `details.ts`, `domain.ts`, `files.ts`, `iptag.ts`, `lists.ts`, `machine.ts`, `ports.ts`, `probes.ts`, `profile.ts`, `since.ts`, `status.ts`
 - **D10 `core/system/` part 1 (ops & data)** (6 files) — done 2026-12-11: `backups.ts`, `restore.ts`, `jobs.ts`, `updates.ts`, `dyndns.ts`, `safesearch.ts`
-- **D11 `core/system/` part 2 (services & live)** (6 files) — pending: `caddy.ts`, `command-list.ts`, `events.ts`, `status-page.ts`, `status-stats.ts`, `wireguard.ts`
+- **D11 `core/system/` part 2 (services & live)** (6 files) — done 2026-12-11: `caddy.ts`, `command-list.ts`, `events.ts`, `status-page.ts`, `status-stats.ts`, `wireguard.ts`
 
 ## 10. `why`: show the source list behind a blocked domain
 

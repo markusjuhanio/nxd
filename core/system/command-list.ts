@@ -1,6 +1,3 @@
-// core/system/command-list.ts — the command list. data only;
-// commands/system/commands.ts prints it. layout: two-space indent,
-// `name · description`, uppercase section headers, alphabetical inside.
 export const COMMAND_LIST_TEXT = `ACCOUNTS
   add-account <email> [id] [partner] · new account, id generated, 150 qps
   del-account <account> · delete account without users

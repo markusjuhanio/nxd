@@ -1,7 +1,3 @@
-// core/system/status-page.ts — the public info page: buildPublicPage
-// generates it for a user, setPublicPage publishes/removes it at the
-// domain root. file errors throw instead of reaching the final message;
-// the built page is served only after `public-page on`.
 import {
   chmodSync,
   cpSync,
@@ -161,7 +157,7 @@ const stagePublicFonts = (
   try {
     fontNames = readdirSync(context.publicFontsDir);
   } catch {
-    /* missing dir → empty */
+    // missing dir → empty
   }
   if (
     !fontNames.some((name) => name.endsWith('.woff2') && !name.startsWith('.'))
@@ -220,7 +216,10 @@ const renderIndexHtml = (
     }
   }
 
-  return outputLines.length === 0 ? '' : `${outputLines.join('\n')}\n`;
+  if (outputLines.length === 0) {
+    return '';
+  }
+  return `${outputLines.join('\n')}\n`;
 };
 
 export interface BuildPublicPageResult {
