@@ -1,8 +1,3 @@
-// core/system/jobs.ts — the shared job-status record each cron-job
-// command wraps in runJob: /var/lib/admin-audit/jobs/<name> files in
-// the backup.status KEY= shape (OK=/ERR=/MSG=). a success write
-// keeps the previous ERR/MSG; check's Jobs row reads through
-// readJobStates.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -34,7 +29,10 @@ const buildJobStatusPath = (context: ServerContext, name: string): string =>
 // a KEY= value that must be an epoch — '' when missing or not digits
 const readEpochValue = (text: string, key: string): string => {
   const value = extractValuesForKey(text, key);
-  return /^[0-9]+$/.test(value) ? value : '';
+  if (!/^[0-9]+$/.test(value)) {
+    return '';
+  }
+  return value;
 };
 
 // read-merge-write: the side not being written keeps its old keys

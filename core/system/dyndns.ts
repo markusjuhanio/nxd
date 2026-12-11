@@ -1,8 +1,3 @@
-// core/system/dyndns.ts — 5-minute DynHost updater: reports the current
-// public IP to OVH DynHost for dns.nxd.fi and the nxd.fi root, writes one
-// labeled line per name to /var/log/ovh-dyn.log (check-all reads it) and
-// logs changes plus failures to the journal with router/internet/dns
-// probes.
 import { writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -59,7 +54,7 @@ const readDefaultGateway = async (context: ServerContext): Promise<string> => {
       }
     }
   } catch {
-    /* spawn failure → '' */
+    // spawn failure → ''
   }
   return '';
 };
@@ -77,7 +72,10 @@ const runSilentProbe = async (
       stderr: 'ignore',
       stdout: 'ignore',
     });
-    return result.code === 0 ? 'ok' : 'fail';
+    if (result.code === 0) {
+      return 'ok';
+    }
+    return 'fail';
   } catch {
     return 'fail';
   }
@@ -94,7 +92,7 @@ const writeJournalEntry = async (
       runner: context.dependencies.runner,
     });
   } catch {
-    /* unchecked command */
+    // unchecked command
   }
 };
 
@@ -157,7 +155,7 @@ export const updateDynHost = async (
       `${results.map(formatResultLine).join('\n')}\n`,
     );
   } catch {
-    /* unchecked write */
+    // unchecked write
   }
 
   // good: journal the labeled line; nochg: silent; failures: one

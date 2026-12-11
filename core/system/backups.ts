@@ -1,8 +1,3 @@
-// core/system/backups.ts — the cron-run encrypted USB backup.
-// mount → state/* + files.tgz in a temp workdir → `age -R` to
-// <mount>/infra/infra-backup-<date>.tgz.age → admin-audit mirror →
-// prune older than 7 days → backup.status (TS/SIZE/COUNT/FREE).
-// the disk is unmounted on every exit path.
 import {
   existsSync,
   mkdirSync,
@@ -85,7 +80,10 @@ export const listExistingBackupPaths = (root: string): string[] => {
 // first line with its newline
 const firstLineWithNewline = (text: string): string => {
   const newlineIndex = text.indexOf('\n');
-  return newlineIndex < 0 ? text : text.slice(0, newlineIndex + 1);
+  if (newlineIndex < 0) {
+    return text;
+  }
+  return text.slice(0, newlineIndex + 1);
 };
 
 // last non-empty line, or ''

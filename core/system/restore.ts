@@ -1,9 +1,5 @@
-// core/system/restore.ts — decrypt a backup into a temp dir and check
-// that a restore has everything it needs; the command owns arg
-// parsing and renders the outcome. mac-side only: .gpg decrypts via
-// gpg's passphrase prompt, .age needs --key. check items never carry
-// file contents or secrets; the temp copy is deleted. bare gpg/age/tar
-// names via PATH — the deliberate exception to the bin.ts convention.
+// mac-side only: bare gpg, age, and tar names use PATH (deliberate
+// exception to core/runtime/bin.ts because Homebrew paths differ from Linux).
 import {
   existsSync,
   lstatSync,
@@ -364,7 +360,7 @@ export const verifyRestoreTree = async (
         }
       }
     } catch {
-      /* missing certificates dir counts as 0 */
+      // missing certificates dir counts as 0
     }
     if (certs > 0) {
       addPassItem(`caddy wildcard certs (${certs})`);

@@ -1,3 +1,36 @@
+## [2026-12-11 21:03] [nxd] [main] core boring domain refactor D10 — system ops and data modules
+
+**Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/system/` part 1.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-domain-10-system-ops.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-10-system-ops.md) — Complexity 2/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Clean `core/system/{backups,restore,jobs,updates,dyndns,safesearch}.ts` with zero behavior change.
+
+**Walkthrough Summary**:
+- Removed redundant file headers, normalized `/* ... */` inline comments to `// ...` in `restore.ts` and `dyndns.ts`, and replaced return ternaries in `backups.ts`, `jobs.ts`, `updates.ts`, and `dyndns.ts` with explicit guard clauses.
+- Fixed 1 low finding from `full-review` (restored the Mac-side `PATH` exception why comment in `restore.ts`).
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok`, `node --check` clean, `tsc --noEmit`, `eslint .`, `prettier --check core/system/`, and `npm test` (801/801 passing).
+- Verified: independent change review (`full-review` profile) — 1 low finding fixed (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved.
+
+**Current Status / TODOs**:
+- [x] plan approval, implement D10, verification suite green, independent change review, commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/system/{backups,restore,jobs,updates,dyndns,safesearch}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-10-system-ops.md
+**Git Context**: base `0745ded`
+**Cycle**: Started 2026-12-11 20:58; Finished 2026-12-11 21:03; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (can wait until series completes)
+**Status**: Done
+
 ## [2026-12-11 20:57] [nxd] [main] core boring domain refactor D9 — checks modules
 
 **Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/checks/`.

@@ -1,9 +1,3 @@
-// core/system/safesearch.ts — hourly SafeSearch address refresh:
-// resolves the kids engines' safe addresses via local unbound and
-// rewrites the store's safesearch table only when the sorted addresses
-// change, so data.log stays quiet; a failed lookup keeps the old rows.
-// the write rides writeStore, so the new addresses reach config.cdb's
-// `safe/<target>` keys in the same commit's bundle republish.
 import { existsSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';

@@ -1,6 +1,3 @@
-// core/system/updates.ts — the daily Caddy version check: compares
-// installed with latest release and writes /var/lib/nxd-updates/status
-// (TS=/UPD=/ERR=) for check.
 import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -112,7 +109,10 @@ export interface UpdatesStatus {
 // else is null → the staleness test fails and the stored UPD shows.
 const parseEpochSecondsOrNull = (rawValue: string): number | null => {
   const normalizedText = (rawValue === '' ? '0' : rawValue).trim();
-  return /^[+-]?[0-9]+$/.test(normalizedText) ? Number(normalizedText) : null;
+  if (!/^[+-]?[0-9]+$/.test(normalizedText)) {
+    return null;
+  }
+  return Number(normalizedText);
 };
 
 export const readUpdateCheckStatus = (
