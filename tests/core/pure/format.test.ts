@@ -18,7 +18,6 @@ import {
   formatThousands,
   joinOrDash,
   listsRowText,
-  numberOrDash,
   padLeft,
   padRight,
   parseLeadingNumber,
@@ -26,7 +25,6 @@ import {
   sortByNumberDescending,
   splitFields,
   splitOutputLines,
-  stringOrDash,
   windowLabel,
 } from '../../../core/pure/format.ts';
 
@@ -225,21 +223,6 @@ void test('blocklistSummary', () => {
     blocklistSummary({ files: 2, missing: 1, names: 1550, skipped: 2 }),
     'blocklist.cdb: 1550 names (2 files, 1 missing, 2 skipped)',
   );
-});
-
-void test('numberOrDash', () => {
-  assert.equal(numberOrDash(null), '-');
-  assert.equal(numberOrDash(null, '$'), '-');
-  assert.equal(numberOrDash(42), '42');
-  assert.equal(numberOrDash(0), '0'); // zero is a number, not missing data
-  assert.equal(numberOrDash(5, '$'), '$5');
-});
-
-void test('stringOrDash', () => {
-  assert.equal(stringOrDash(null), '-');
-  assert.equal(stringOrDash(undefined), '-');
-  assert.equal(stringOrDash(''), '-');
-  assert.equal(stringOrDash('text'), 'text');
 });
 
 void test('joinOrDash', () => {

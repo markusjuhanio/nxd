@@ -1,5 +1,3 @@
-// shared WireGuard display parsing and health limits. pure: no node: imports.
-
 export const WIREGUARD_ACTIVE_SECONDS = 300;
 
 export interface WireGuardShowRow {

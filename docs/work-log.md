@@ -1,3 +1,43 @@
+## [2026-12-11 20:20] [nxd] [main] core boring domain refactor D1 — pure helpers
+
+**Objective & Rationale**: owner request — start an 11-task domain-folder boring-code refactor of `core/` matching `api/routes/` style and `api/server/ctl.ts` comment style, with zero behavior change.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-domain-01-pure.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-01-pure.md) — Complexity 2/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Record the 11-task domain-folder split (D1–D11) in `docs/plans/roadmap.md`.
+- Clean `core/pure/` (`doh.ts`, `format.ts`, `validate.ts`, `wireguard.ts`): remove dead `numberOrDash`/`stringOrDash`, unexport internal-only regexes and `isSameOrSubdomain`, strip narrative comments, and normalize block-body arrow shapes and explicit guard clauses.
+
+**Walkthrough Summary**:
+- Recorded the 11-task domain-folder refactor series (D1–D11) in `docs/plans/roadmap.md`.
+- Cleaned `core/pure/{doh,format,validate,wireguard}.ts`: removed dead `numberOrDash`/`stringOrDash`, unexported internal-only regexes and `isSameOrSubdomain`, reused `DIGITS_PATTERN` in `parseInt64`, stripped narrative comments while keeping `ctl.ts`-style why/spec comments, and normalized block-body arrow shapes and explicit guard clauses.
+- Updated `tests/core/pure/format.test.ts` and `docs/ki/core/01-shared-core.md`.
+
+**Evidence**:
+- Verified: `node --check` clean on all four `core/pure/*.ts` files — command output this session.
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check core/pure/ tests/core/pure/`, and `npm test` (801/801 passing) — command output this session.
+- Verified: independent change review (`full-review` profile) — round 1 no findings (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved planning, execution, commit, and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement D1 (`core/pure/`)
+- [x] `npm run check` green
+- [x] independent change review
+- [x] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/pure/{doh,format,validate,wireguard}.ts, tests/core/pure/format.test.ts, docs/plans/roadmap.md, docs/ki/core/01-shared-core.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-01-pure.md
+**Git Context**: base `c90226d`
+**Cycle**: Started 2026-12-11 20:20; Finished 2026-12-11 20:25; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (can wait until series completes)
+**Status**: Done
+
 ## [2026-12-11 14:23] [nxd] [main] sync-kis audit — audited `dd89d63`
 
 **Objective & Rationale**: owner ran `/sync-kis` — full audit of every Active domain's KIs (`core/`, `server/`) against committed code at `dd89d63`.

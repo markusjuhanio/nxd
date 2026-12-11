@@ -358,6 +358,20 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 
 **Core boring-code completion pass** — owner-approved follow-up 2026-12-09: reuses the B1-B23 grouping above. Each batch is its own Planned task, change review and commit. The target is straight, linear, explicit code that prioritizes readability, easy debugging and low cognitive load over cleverness: guard clauses instead of deep nesting, full-word names, small single-purpose modules, no nested ternaries, dense chains, hidden behavior or clever shortcuts. The pass keeps strict TypeScript types, lowercases plain-English comments, removes remaining narrative or historical comments, dead code and needless abstractions, and applies only proven zero-behavior simplifications. Status: B1-B23 done.
 
+**Core boring-code domain refactor (D1–D11)** — owner-approved split 2026-12-11: refactor all 83 `core/**/*.ts` files by domain folder in 11 tasks, matching `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style (keep lowercase why/context/step comments; remove narrative/historical comments, section banners, dead legacy code, and needless abstractions; split oversized multi-concern files where it lowers cognitive load). Zero external behavior change; each task gets its own plan, change review, and commit; server deploy may wait until the series finishes unless a task changes `server/manifest`.
+
+- **D1 `core/pure/`** (4 files) — done 2026-12-11: `doh.ts`, `format.ts`, `validate.ts`, `wireguard.ts`
+- **D2 `core/runtime/`** (11 files) — pending: `bin.ts`, `cli.ts`, `config.ts`, `context.ts`, `errors.ts`, `exec.ts`, `exec-pipe.ts`, `exec-stream.ts`, `fsx.ts`, `node.ts`, `signals.ts`
+- **D3 `core/store/`** (13 files) — pending: `db.ts`, `guards.ts`, `publish.ts`, `rows.ts`, `schema.ts`, `tables/*.ts`
+- **D4 `core/cdb/`** (6 files) — pending: `bundle.ts`, `decide.ts`, `names.ts`, `read.ts`, `records.ts`, `write.ts`
+- **D5 `core/lists/`** (5 files) — pending: `blocklist.ts`, `fetch.ts`, `provenance.ts`, `sources.ts`, `whitelist.ts`
+- **D6 `core/accounts/` + `core/partners/`** (4 files) — pending: `accounts/{accounts,lifecycle}.ts`, `partners/{partners,lifecycle}.ts`
+- **D7 `core/users/` + `core/profiles/`** (6 files) — pending: `users/{users,lifecycle,own-domains,users-cdb}.ts`, `profiles/{lifecycle,mobileconfig}.ts`
+- **D8 `core/dnsdist/`** (10 files) — pending: `certs.ts`, `debug.ts`, `dnsdist.ts`, `doh.ts`, `dot.ts`, `limits.ts`, `ratelimit.ts`, `safesearch.ts`, `stats.ts`, `usage.ts`
+- **D9 `core/checks/`** (12 files) — pending: `check.ts`, `details.ts`, `domain.ts`, `files.ts`, `iptag.ts`, `lists.ts`, `machine.ts`, `ports.ts`, `probes.ts`, `profile.ts`, `since.ts`, `status.ts`
+- **D10 `core/system/` part 1 (ops & data)** (6 files) — pending: `backups.ts`, `restore.ts`, `jobs.ts`, `updates.ts`, `dyndns.ts`, `safesearch.ts`
+- **D11 `core/system/` part 2 (services & live)** (6 files) — pending: `caddy.ts`, `command-list.ts`, `events.ts`, `status-page.ts`, `status-stats.ts`, `wireguard.ts`
+
 ## 10. `why`: show the source list behind a blocked domain
 
 **Model: SWE-2 Flash Max.**
