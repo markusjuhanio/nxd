@@ -39,7 +39,10 @@ const LIST_RULE_KIND_EXACT = 0;
 
 const normalizeListName = (text: string): string | null => {
   const name = text.toLowerCase().replace(/\.$/, '');
-  return isValidDomainName(name) ? name : null;
+  if (!isValidDomainName(name)) {
+    return null;
+  }
+  return name;
 };
 
 // parse one list line into a (name, kind) pair, null for a skipped non-name
@@ -62,7 +65,10 @@ export const parseListLine = (
       return null;
     }
     const name = normalizeListName(line.slice(2, terminatorIndex));
-    return name === null ? null : { kind: LIST_RULE_KIND_BELOW, name };
+    if (name === null) {
+      return null;
+    }
+    return { kind: LIST_RULE_KIND_BELOW, name };
   }
 
   if (
@@ -83,7 +89,10 @@ export const parseListLine = (
     candidate = fields[0] ?? '';
   }
   const name = normalizeListName(candidate);
-  return name === null ? null : { kind: LIST_RULE_KIND_EXACT, name };
+  if (name === null) {
+    return null;
+  }
+  return { kind: LIST_RULE_KIND_EXACT, name };
 };
 
 // in reverseDomainLabels order, every ancestor of a name is a prefix of the
@@ -92,9 +101,12 @@ export const parseListLine = (
 const isDomainAncestor = (
   ancestorReverseName: string,
   reverseName: string,
-): boolean =>
-  reverseName === ancestorReverseName ||
-  reverseName.startsWith(`${ancestorReverseName}.`);
+): boolean => {
+  return (
+    reverseName === ancestorReverseName ||
+    reverseName.startsWith(`${ancestorReverseName}.`)
+  );
+};
 
 // the streaming generator: parse every list into the temporary sort table,
 // then emit one record per unique name in parent-first order. the ancestor

@@ -101,5 +101,6 @@ export const PROFILE_CATEGORY_SETS: ReadonlyMap<
 
 export const getProfileCategories = (
   profile: string,
-): ReadonlySet<ListCategory> =>
-  PROFILE_CATEGORY_SETS.get(profile) ?? EMPTY_CATEGORY_SET;
+): ReadonlySet<ListCategory> => {
+  return PROFILE_CATEGORY_SETS.get(profile) ?? EMPTY_CATEGORY_SET;
+};

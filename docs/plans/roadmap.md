@@ -364,7 +364,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **D2 `core/runtime/`** (11 files) — done 2026-12-11: `bin.ts`, `cli.ts`, `config.ts`, `context.ts`, `errors.ts`, `exec.ts`, `exec-pipe.ts`, `exec-stream.ts`, `fsx.ts`, `node.ts`, `signals.ts`
 - **D3 `core/store/`** (13 files) — done 2026-12-11: `db.ts`, `guards.ts`, `publish.ts`, `rows.ts`, `schema.ts`, `tables/*.ts`
 - **D4 `core/cdb/`** (6 files) — done 2026-12-11: `bundle.ts`, `decide.ts`, `names.ts`, `read.ts`, `records.ts`, `write.ts`
-- **D5 `core/lists/`** (5 files) — pending: `blocklist.ts`, `fetch.ts`, `provenance.ts`, `sources.ts`, `whitelist.ts`
+- **D5 `core/lists/`** (5 files) — done 2026-12-11: `blocklist.ts`, `fetch.ts`, `provenance.ts`, `sources.ts`, `whitelist.ts`
 - **D6 `core/accounts/` + `core/partners/`** (4 files) — pending: `accounts/{accounts,lifecycle}.ts`, `partners/{partners,lifecycle}.ts`
 - **D7 `core/users/` + `core/profiles/`** (6 files) — pending: `users/{users,lifecycle,own-domains,users-cdb}.ts`, `profiles/{lifecycle,mobileconfig}.ts`
 - **D8 `core/dnsdist/`** (10 files) — pending: `certs.ts`, `debug.ts`, `dnsdist.ts`, `doh.ts`, `dot.ts`, `limits.ts`, `ratelimit.ts`, `safesearch.ts`, `stats.ts`, `usage.ts`

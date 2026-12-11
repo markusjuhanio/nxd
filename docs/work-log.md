@@ -1,3 +1,35 @@
+## [2026-12-11 20:42] [nxd] [main] core boring domain refactor D5 — lists modules
+
+**Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/lists/`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-domain-05-lists.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-05-lists.md) — Complexity 2/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Clean `core/lists/` (`blocklist.ts`, `fetch.ts`, `sources.ts`) with zero behavior change; leave `provenance.ts` and `whitelist.ts` untouched.
+
+**Walkthrough Summary**:
+- Replaced return ternaries in `normalizeListName` and `parseListLine` with explicit guard clauses, converted `isDomainAncestor` and `getProfileCategories` to block-body arrows, and normalized `/* leave it; the next run retries. */` in `fetch.ts`.
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok`, `node --check` clean, `tsc --noEmit`, `eslint .`, `prettier --check core/lists/`, and `npm test` (801/801 passing).
+- Verified: independent change review (`full-review` profile) — round 1 no findings (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved.
+
+**Current Status / TODOs**:
+- [x] plan approval, implement D5, verification suite green, independent change review, commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/lists/{blocklist,fetch,sources}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-05-lists.md
+**Git Context**: base `a48841e`
+**Cycle**: Started 2026-12-11 20:40; Finished 2026-12-11 20:42; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (can wait until series completes)
+**Status**: Done
+
 ## [2026-12-11 20:39] [nxd] [main] core boring domain refactor D4 — cdb modules
 
 **Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/cdb/`.

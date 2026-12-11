@@ -352,7 +352,7 @@ export const updateLists = async (
       try {
         unlinkSync(join(context.listsDir, fileName));
       } catch {
-        /* leave it; the next run retries. */
+        // leave it; the next run retries.
       }
     }
   }
