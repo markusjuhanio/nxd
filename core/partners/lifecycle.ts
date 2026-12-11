@@ -1,8 +1,3 @@
-// core/partners/lifecycle.ts — the partner write side on the SQLite
-// store: add partner, delete partner (refused while accounts are
-// still linked). every write goes through writeStore — BEGIN
-// IMMEDIATE → audit → scoped publish; typed data out, NxdError /
-// ExecError on failure, no io, no prompts, no exit codes.
 import type { ServerContext } from '../runtime/context.ts';
 
 import {

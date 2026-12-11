@@ -1,3 +1,35 @@
+## [2026-12-11 20:45] [nxd] [main] core boring domain refactor D6 — accounts and partners modules
+
+**Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/accounts/` and `core/partners/`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-domain-06-accounts-partners.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-06-accounts-partners.md) — Complexity 2/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Clean `core/accounts/{accounts,lifecycle}.ts` and `core/partners/{partners,lifecycle}.ts` with zero behavior change.
+
+**Walkthrough Summary**:
+- Removed redundant file headers and section banner comments across all four files while keeping `ctl.ts`-style business-rule and transaction comments.
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok`, `node --check` clean, `tsc --noEmit`, `eslint .`, `prettier --check core/accounts/ core/partners/`, and `npm test` (801/801 passing).
+- Verified: independent change review (`full-review` profile) — round 1 no findings (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved.
+
+**Current Status / TODOs**:
+- [x] plan approval, implement D6, verification suite green, independent change review, commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/accounts/{accounts,lifecycle}.ts, core/partners/{partners,lifecycle}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-06-accounts-partners.md
+**Git Context**: base `114cce0`
+**Cycle**: Started 2026-12-11 20:43; Finished 2026-12-11 20:45; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (can wait until series completes)
+**Status**: Done
+
 ## [2026-12-11 20:42] [nxd] [main] core boring domain refactor D5 — lists modules
 
 **Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/lists/`.

@@ -1,5 +1,3 @@
-// core/partners/partners.ts — partner reads from the SQLite store:
-// the partner rows plus the ids of the accounts linked to each.
 import type { ServerContext } from '../runtime/context.ts';
 import type { AccountRow } from '../store/tables/accounts.ts';
 import type { PartnerRow } from '../store/tables/partners.ts';

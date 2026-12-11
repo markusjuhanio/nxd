@@ -1,6 +1,3 @@
-// core/accounts/accounts.ts — account reads from the SQLite store:
-// user/profile counts and rows from the profiles table, the shared
-// limit from the limits table.
 import type { ServerContext } from '../runtime/context.ts';
 import type { AccountRow } from '../store/tables/accounts.ts';
 import type { ProfileRow } from '../store/tables/users.ts';
@@ -27,8 +24,6 @@ export const readAccountRow = (
     readStore(ctx.dataDb, (database) => getAccountRow(database, id)) ?? null
   );
 };
-
-// ---------- typed read functions ----------
 
 export interface AccountSummary {
   account: string;

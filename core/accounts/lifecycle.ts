@@ -1,9 +1,3 @@
-// core/accounts/lifecycle.ts — the account write side on the SQLite
-// store: add account (row + shared 150 qps limit in one transaction),
-// set user/profile quotas, assign the partner, delete account (row + limit +
-// own-domain rows). every write goes through writeStore: BEGIN
-// IMMEDIATE → audit → scoped publish. typed: data out, NxdError /
-// ExecError on failure, no io, no prompts, no exit codes.
 import { randomBytes } from 'node:crypto';
 
 import type { ServerContext } from '../runtime/context.ts';
