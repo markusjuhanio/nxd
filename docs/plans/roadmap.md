@@ -361,7 +361,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 **Core boring-code domain refactor (D1–D11)** — owner-approved split 2026-12-11: refactor all 83 `core/**/*.ts` files by domain folder in 11 tasks, matching `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style (keep lowercase why/context/step comments; remove narrative/historical comments, section banners, dead legacy code, and needless abstractions; split oversized multi-concern files where it lowers cognitive load). Zero external behavior change; each task gets its own plan, change review, and commit; server deploy may wait until the series finishes unless a task changes `server/manifest`.
 
 - **D1 `core/pure/`** (4 files) — done 2026-12-11: `doh.ts`, `format.ts`, `validate.ts`, `wireguard.ts`
-- **D2 `core/runtime/`** (11 files) — pending: `bin.ts`, `cli.ts`, `config.ts`, `context.ts`, `errors.ts`, `exec.ts`, `exec-pipe.ts`, `exec-stream.ts`, `fsx.ts`, `node.ts`, `signals.ts`
+- **D2 `core/runtime/`** (11 files) — done 2026-12-11: `bin.ts`, `cli.ts`, `config.ts`, `context.ts`, `errors.ts`, `exec.ts`, `exec-pipe.ts`, `exec-stream.ts`, `fsx.ts`, `node.ts`, `signals.ts`
 - **D3 `core/store/`** (13 files) — pending: `db.ts`, `guards.ts`, `publish.ts`, `rows.ts`, `schema.ts`, `tables/*.ts`
 - **D4 `core/cdb/`** (6 files) — pending: `bundle.ts`, `decide.ts`, `names.ts`, `read.ts`, `records.ts`, `write.ts`
 - **D5 `core/lists/`** (5 files) — pending: `blocklist.ts`, `fetch.ts`, `provenance.ts`, `sources.ts`, `whitelist.ts`

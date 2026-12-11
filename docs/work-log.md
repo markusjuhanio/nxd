@@ -1,3 +1,41 @@
+## [2026-12-11 20:27] [nxd] [main] core boring domain refactor D2 — runtime helpers
+
+**Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/runtime/`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-domain-02-runtime.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-02-runtime.md) — Complexity 3/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Clean seven `core/runtime/` files (`cli.ts`, `errors.ts`, `exec.ts`, `exec-pipe.ts`, `exec-stream.ts`, `fsx.ts`, `signals.ts`) with zero behavior change; leave `bin.ts`, `config.ts`, `context.ts`, `node.ts` untouched.
+
+**Walkthrough Summary**:
+- Cleaned seven `core/runtime/` files (`cli.ts`, `errors.ts`, `exec.ts`, `exec-pipe.ts`, `exec-stream.ts`, `fsx.ts`, `signals.ts`): stripped narrative comments, kept `ctl.ts`-style why/spec comments, replaced return ternaries with explicit guard clauses, combined duplicate `./exec.ts` imports, and flattened nested conditions.
+- Left `bin.ts`, `config.ts`, `context.ts`, and `node.ts` untouched (already compliant).
+
+**Evidence**:
+- Verified: `node --check` clean on all seven modified `core/runtime/*.ts` files — command output this session.
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check core/runtime/`, and `npm test` (801/801 passing) — command output this session.
+- Verified: independent change review (`full-review` profile) — round 1 no findings (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved planning, execution, commit, and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement D2 (`core/runtime/`)
+- [x] verification suite green
+- [x] independent change review
+- [x] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/runtime/{cli,errors,exec,exec-pipe,exec-stream,fsx,signals}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-02-runtime.md
+**Git Context**: base `2ee9f67`
+**Cycle**: Started 2026-12-11 20:27; Finished 2026-12-11 20:32; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (can wait until series completes)
+**Status**: Done
+
 ## [2026-12-11 20:20] [nxd] [main] core boring domain refactor D1 — pure helpers
 
 **Objective & Rationale**: owner request — start an 11-task domain-folder boring-code refactor of `core/` matching `api/routes/` style and `api/server/ctl.ts` comment style, with zero behavior change.

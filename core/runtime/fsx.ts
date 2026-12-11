@@ -17,7 +17,6 @@ import type { ServerContext } from './context.ts';
 
 import { errorText, NxdError } from './errors.ts';
 
-// returns true when the path exists and is a regular file. symlinks are followed.
 export const isFile = (path: string): boolean => {
   try {
     return statSync(path).isFile();
@@ -26,7 +25,7 @@ export const isFile = (path: string): boolean => {
   }
 };
 
-// returns true when the file is readable. as root, any existing file is readable.
+// as root, any existing file is readable.
 export const isReadableFile = (path: string): boolean => {
   try {
     accessSync(path, constants.R_OK);
@@ -36,7 +35,6 @@ export const isReadableFile = (path: string): boolean => {
   }
 };
 
-// reads a file as UTF-8; missing or unreadable files return null.
 export const readIfExists = (path: string): string | null => {
   try {
     return readFileSync(path, 'utf8');
@@ -65,7 +63,7 @@ export const atomicWrite = (
     try {
       unlinkSync(temporaryPath);
     } catch {
-      /* already gone */
+      // already gone
     }
     throw error;
   }
@@ -78,7 +76,10 @@ export const forceRemoveFile = (path: string): string | null => {
   try {
     fileStatus = lstatSync(path);
   } catch (error) {
-    return isMissingPathError(error) ? null : removeFailureReason(error);
+    if (isMissingPathError(error)) {
+      return null;
+    }
+    return removeFailureReason(error);
   }
 
   if (fileStatus.isDirectory()) {
@@ -89,7 +90,10 @@ export const forceRemoveFile = (path: string): string | null => {
     unlinkSync(path);
     return null;
   } catch (error) {
-    return isMissingPathError(error) ? null : removeFailureReason(error);
+    if (isMissingPathError(error)) {
+      return null;
+    }
+    return removeFailureReason(error);
   }
 };
 
@@ -109,7 +113,6 @@ const removeFailureReason = (error: unknown): string => {
   }
 };
 
-// returns the modification time in integer seconds, or 0 when unavailable.
 export const modificationTimeSeconds = (path: string): number => {
   try {
     return Math.floor(statSync(path).mtimeMs / 1000);
@@ -166,8 +169,6 @@ const releaseFileLock = (path: string): void => {
   }
 };
 
-// takes the lock, waits for a live holder up to options.waitMs, reclaims a
-// dead holder's file, and returns the release function.
 export const acquireFileLock = async (
   context: ServerContext,
   path: string,
@@ -194,10 +195,8 @@ export const acquireFileLock = async (
       lockHolderDead(path, seenContent) &&
       seenContent !== null &&
       readIfExists(path) === seenContent;
-    if (lockCanBeReclaimed) {
-      if (forceRemoveFile(path) === null) {
-        continue;
-      }
+    if (lockCanBeReclaimed && forceRemoveFile(path) === null) {
+      continue;
     }
 
     if (Date.now() >= deadline) {
@@ -207,7 +206,6 @@ export const acquireFileLock = async (
   }
 };
 
-// runs the action under the lock and releases it on return and on throw.
 export const withFileLock = async <T>(
   context: ServerContext,
   path: string,

@@ -8,12 +8,12 @@ import type {
   StandardStreamOption,
 } from './exec.ts';
 
-import { ExecError } from './exec.ts';
 import {
   appendBufferChunk,
   assertProgramArguments,
   collectedBufferText,
   doNothing,
+  ExecError,
   killForOutputOverflow,
   launchChild,
   mergedEnvironment,
@@ -116,7 +116,7 @@ export const pipe = async (
         source?.destroy();
         destination?.end();
       } catch {
-        /* gone */
+        // already gone
       }
       continue;
     }
@@ -149,7 +149,7 @@ export const pipe = async (
       try {
         destination.end();
       } catch {
-        /* gone */
+        // already gone
       }
     });
   }
@@ -255,11 +255,12 @@ const pipeTwoSourcesTo = (
       }
       done = true;
 
-      if (--pending === 0) {
+      pending -= 1;
+      if (pending === 0) {
         try {
           destination.end();
         } catch {
-          /* gone */
+          // already gone
         }
       }
     };

@@ -3,10 +3,10 @@ import { StringDecoder } from 'node:string_decoder';
 
 import type { Runner } from './exec.ts';
 
-import { ExecError } from './exec.ts';
 import {
   assertProgramArguments,
   doNothing,
+  ExecError,
   mergedEnvironment,
   nodeProcessRunner,
 } from './exec.ts';
@@ -79,7 +79,7 @@ export const stream = (
     try {
       child.kill(signal);
     } catch {
-      /* already gone */
+      // already gone
     }
   };
 
@@ -146,10 +146,12 @@ export const stream = (
 
   if (options.onStderr && child.stderr) {
     const decoder = new StringDecoder('utf8');
-    child.stderr.on('data', (chunk: Buffer) =>
-      options.onStderr?.(decoder.write(chunk)),
-    );
-    child.stderr.on('end', () => options.onStderr?.(decoder.end()));
+    child.stderr.on('data', (chunk: Buffer) => {
+      options.onStderr?.(decoder.write(chunk));
+    });
+    child.stderr.on('end', () => {
+      options.onStderr?.(decoder.end());
+    });
     child.stderr.on('error', doNothing);
   }
 

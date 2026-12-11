@@ -26,8 +26,6 @@ export const processStreams: CommandStreams = {
   stdoutIsTerminal: process.stdout.isTTY,
 };
 
-// builds the shared `  <label> · <value>` row writer.
-// long labels are not truncated.
 export const createRowWriter = (
   streams: CommandStreams,
   width: number,
@@ -95,10 +93,12 @@ export const confirm = async (
   if (!sawNewline && options?.eofPartial !== true) {
     return 'eof';
   }
-  return YES_PATTERN.test(line) ? 'yes' : 'no';
+  if (YES_PATTERN.test(line)) {
+    return 'yes';
+  }
+  return 'no';
 };
 
-// prints 'cancelled' only for an explicit no; eof stays silent.
 export const confirmOrCancel = async (
   streams: CommandStreams,
   prompt: string,
@@ -123,8 +123,6 @@ export const isMainModule = (moduleUrl: string): boolean => {
   }
 };
 
-// returns the command result; a thrown error prints to stderr and becomes
-// an exit code.
 export const runMain = async (
   main: CommandMain,
   context: ServerContext,
@@ -135,12 +133,13 @@ export const runMain = async (
     return await main(context, commandArguments, streams);
   } catch (error) {
     streams.stderr.write(`${errorText(error)}\n`);
-    return error instanceof ExecError ? exitCodeForChildResult(error) : 1;
+    if (error instanceof ExecError) {
+      return exitCodeForChildResult(error);
+    }
+    return 1;
   }
 };
 
-// re-exec the resolved entry under sudo and exit with the elevated child's
-// status.
 const rerunWithSudo = async (): Promise<never> => {
   const entryPath = realpathSync(process.argv[1] ?? '');
   const result = await run(

@@ -73,8 +73,6 @@ const childFailureMessage = (init: {
   return `${command} exited with code ${init.code}`;
 };
 
-// returns the shell exit status for a child result: the child's code,
-// 128 plus the signal number for a signal death, or 1 when neither exists.
 export const exitCodeForChildResult = (childResult: {
   code: number | null;
   signal: NodeJS.Signals | null;
@@ -174,9 +172,10 @@ export const appendBufferChunk = (
 };
 
 export const collectedBufferText = (buffer: CollectedBuffer): string => {
-  return buffer.chunks.length === 0
-    ? ''
-    : Buffer.concat(buffer.chunks).toString('utf8');
+  if (buffer.chunks.length === 0) {
+    return '';
+  }
+  return Buffer.concat(buffer.chunks).toString('utf8');
 };
 
 interface LaunchConfig {
@@ -223,7 +222,7 @@ export const launchChild = (config: LaunchConfig): LaunchedChild => {
     try {
       child.kill(signalName);
     } catch {
-      /* already gone */
+      // already gone
     }
   };
 
@@ -347,9 +346,10 @@ export const standardErrorStreamMode = (
 export const mergedEnvironment = (
   extra: Record<string, string> | undefined,
 ): NodeJS.ProcessEnv => {
-  return extra === undefined
-    ? { ...process.env }
-    : { ...process.env, ...extra };
+  if (extra === undefined) {
+    return { ...process.env };
+  }
+  return { ...process.env, ...extra };
 };
 
 export const run = async (

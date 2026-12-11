@@ -15,5 +15,9 @@ export class NxdError extends Error {
   readonly kind: NxdErrorKind;
 }
 
-export const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+export const errorText = (error: unknown): string => {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+};

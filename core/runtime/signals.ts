@@ -1,6 +1,6 @@
 // run cleanup once when SIGHUP, SIGINT or SIGTERM arrives, then exit with
-// the shell signal status (128 + signal number). A second signal during
-// cleanup exits immediately. The returned function removes the listeners.
+// the shell signal status (128 + signal number). a second signal during
+// cleanup exits immediately. the returned function removes the listeners.
 export interface SignalSource {
   on(signal: NodeJS.Signals, listener: () => void): unknown;
   removeListener(signal: NodeJS.Signals, listener: () => void): unknown;
@@ -14,7 +14,9 @@ const SIGNAL_NUMBERS: [NodeJS.Signals, number][] = [
 
 export const trapSignals = (
   cleanup: () => Promise<void> | void,
-  exit: (code: number) => void = (code) => process.exit(code),
+  exit: (code: number) => void = (code) => {
+    process.exit(code);
+  },
   source: SignalSource = process,
 ): (() => void) => {
   let cleanupStarted = false;
@@ -50,9 +52,6 @@ export const trapSignals = (
       handleSignal(signalNumber);
     };
     handlers.push([signalName, handler]);
-  }
-
-  for (const [signalName, handler] of handlers) {
     source.on(signalName, handler);
   }
 
