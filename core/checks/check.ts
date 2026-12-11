@@ -1,7 +1,3 @@
-// core/checks/check.ts — getCheck collects the health-overview data:
-// services, certs, DoH/DoT/DNS/DNSSEC probes, the 24 h network numbers,
-// machine gauges, status files and the warn list. the command renders
-// the report verbatim; a stale/missing updates snapshot is refreshed first.
 import { existsSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';

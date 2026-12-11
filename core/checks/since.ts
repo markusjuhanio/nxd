@@ -1,7 +1,3 @@
-// core/checks/since.ts — the reporting-window start: the later of
-// 24 h ago and the last reset (/etc/check-reset, written by
-// reset-logs). also the one home of the kernel-log window fetch and
-// the reset writer.
 import { writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';

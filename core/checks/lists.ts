@@ -1,7 +1,3 @@
-// core/checks/lists.ts — the Lists row value for check/details:
-// per-source failed (last_error set) / stale (last_ok missing or
-// older than 12 h) / ok classification plus the live blocklist.cdb's
-// unique record count. a missing store reads as null.
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';

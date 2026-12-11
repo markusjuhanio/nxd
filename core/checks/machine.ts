@@ -1,6 +1,3 @@
-// core/checks/machine.ts — /proc readers and tool-output parsers
-// shared by check-all and check-details. readers spawn or read
-// files; parsers stay pure for tests.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -236,7 +233,10 @@ export const readSmartctlOutput = async (
 // the first 'Core 0: +N' match.
 export const parseSensorsCore0Temperature = (text: string): number | null => {
   const match = /Core 0:\s+\+([0-9]+)/.exec(text);
-  return match === null ? null : Number(match[1]);
+  if (match === null) {
+    return null;
+  }
+  return Number(match[1]);
 };
 
 export const readSensorsOutput = async (
@@ -261,7 +261,10 @@ export const readSensorsOutput = async (
 export const parseDfLastLineNumber = (text: string): number => {
   const last = text.replace(/\n+$/, '').split('\n').at(-1) ?? '';
   const digits = last.replace(/[^0-9]/g, '');
-  return digits === '' ? NaN : Number(digits);
+  if (digits === '') {
+    return NaN;
+  }
+  return Number(digits);
 };
 
 // the two numbers of the second line (used, size), truncated to

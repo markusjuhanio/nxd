@@ -1,7 +1,3 @@
-// core/checks/files.ts — sha256 drift detection over
-// context.fileCheckPaths: snapshot → baseline diff →
-// accept/check/report. check-all/check-details read `kind`/`changes`;
-// diagnostics and a mid-run crash go to stderr.
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

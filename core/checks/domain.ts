@@ -1,7 +1,3 @@
-// core/checks/domain.ts — explains a profile's answer for a domain:
-// the users.cdb record and the blocklist.cdb decision (the same files
-// dnsdist reads), SafeSearch, and the live answer through Caddy/dnsdist
-// (DoT). an `answer` vs `reason` disagreement is a bug, not drift.
 import type { ListSourceHit } from '../lists/provenance.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
@@ -30,11 +26,18 @@ const formatFirstTwoItems = (items: string[]): string => {
   }
 
   const text = kept.slice(0, 2).join(', ');
-  return kept.length > 2 ? `${text} (+${kept.length - 2})` : text;
+  if (kept.length > 2) {
+    return `${text} (+${kept.length - 2})`;
+  }
+  return text;
 };
 
-const formatCategoryList = (categories: readonly string[]): string =>
-  categories.length === 0 ? '-' : categories.join(', ');
+const formatCategoryList = (categories: readonly string[]): string => {
+  if (categories.length === 0) {
+    return '-';
+  }
+  return categories.join(', ');
+};
 
 export interface WhyData {
   categories: string;

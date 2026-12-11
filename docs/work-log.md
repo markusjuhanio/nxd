@@ -1,3 +1,35 @@
+## [2026-12-11 20:57] [nxd] [main] core boring domain refactor D9 — checks modules
+
+**Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/checks/`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-domain-09-checks.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-09-checks.md) — Complexity 2/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Clean all twelve `core/checks/` files with zero behavior change.
+
+**Walkthrough Summary**:
+- Removed redundant file headers across all twelve `core/checks/` files, replaced return ternaries in `domain.ts` and `machine.ts` with explicit guard clauses, and converted `formatCategoryList` to block-body arrow.
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok`, `node --check` clean, `tsc --noEmit`, `eslint .`, `prettier --check core/checks/`, and `npm test` (801/801 passing).
+- Verified: independent change review (`full-review` profile) — round 1 no findings (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved.
+
+**Current Status / TODOs**:
+- [x] plan approval, implement D9, verification suite green, independent change review, commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/checks/{check,details,domain,files,iptag,lists,machine,ports,probes,profile,since,status}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-09-checks.md
+**Git Context**: base `e5fd849`
+**Cycle**: Started 2026-12-11 20:54; Finished 2026-12-11 20:57; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (can wait until series completes)
+**Status**: Done
+
 ## [2026-12-11 20:53] [nxd] [main] core boring domain refactor D8 — dnsdist modules
 
 **Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/dnsdist/`.

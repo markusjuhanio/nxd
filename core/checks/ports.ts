@@ -1,7 +1,3 @@
-// core/checks/ports.ts — kernel-journal line filters shared by the
-// checks: dropped connections, accepted/blocked DoT counts and
-// dnsdist's outbound blocks. one journal fetch filtered in place;
-// a journalctl failure propagates.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { readCheckWindowStart, readKernelJournalLines } from './since.ts';

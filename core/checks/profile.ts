@@ -1,7 +1,3 @@
-// core/checks/profile.ts — one user's users.cdb records per profile.
-// getInspect resolves the account/user pair and looks each row up in
-// the bundle; a missing record reports `record: null` — data, not an
-// error.
 import type { UserRecord } from '../cdb/records.ts';
 import type { ServerContext } from '../runtime/context.ts';
 

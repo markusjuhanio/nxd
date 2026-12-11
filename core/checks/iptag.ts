@@ -1,6 +1,3 @@
-// core/checks/iptag.ts — a short name for an IP ("home", a
-// PTR-derived operator label, or the last two host labels cut to 10).
-// results are cached per IP in-process.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { programPaths } from '../runtime/bin.ts';
