@@ -13,6 +13,7 @@
 **Evidence**:
 - Verified: `check-plan.sh` prints `plan ok`, `node --check` clean, `tsc --noEmit`, `eslint .`, `prettier --check core/system/`, and `npm test` (801/801 passing).
 - Verified: independent change review (`full-review` profile) — round 1 no findings (`.agents/reports/verification-findings.md`).
+- Verified: owner ran `deploy` (`d6d1029`), `sudo file-check accept`, `check` (`network OK · machine OK`, `Files · OK`), and `deploy status` (`repo: d6d1029 · deployed: d6d1029`) on `mini` — owner output this session.
 
 **Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved.
 
@@ -27,8 +28,8 @@
 **Cycle**: Started 2026-12-11 21:04; Finished 2026-12-11 21:07; Plan rounds -; Change rounds 1; Owner steps -/-
 
 **Verification Status**: Verified - No Issues
-**Pushed**: With this commit
-**Deployed**: Not needed (owner can run `deploy` on `mini` whenever convenient)
+**Pushed**: Yes (`d6d1029`)
+**Deployed**: Yes (`d6d1029`)
 **Status**: Done
 
 ## [2026-12-11 21:23] [nxd] [main] cloud domain scanner — plan ready
