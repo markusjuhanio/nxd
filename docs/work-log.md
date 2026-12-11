@@ -1,44 +1,46 @@
-## [2026-12-10 14:54] [nxd] [main] sync-kis audit — audited `9b70312`
+## [2026-12-11 14:23] [nxd] [main] sync-kis audit — audited `dd89d63`
 
-**Objective & Rationale**: owner ran `/sync-kis` — full audit of every Active domain's KIs (`core/`, `server/`) against committed code at `9b70312` (the B1–B23 boring-code series head; no prior `sync-kis-state`, so no early exit). One read-only scout per domain; every scout lead re-verified against code before editing.
+**Objective & Rationale**: owner ran `/sync-kis` — full audit of every Active domain's KIs (`core/`, `server/`) against committed code at `dd89d63`.
 
 **Walkthrough Summary**:
-- `docs/ki/core/01-shared-core.md`: `api/` Fastify/`npm-ci` exception on the node:-only runtime line and the deployment bullet (manifest `api/`+`package-lock.json` rows, `npm ci --omit=dev`, `visudo -cf` + list-lint preflight steps); `runEntry` EPIPE stdout handler; `programPaths.npm`; `NxdErrorKind` +`forbidden`/`unauthorized`; `fsx` pid-less stale-lock reclaim + `modificationTimeSeconds`; `doh.ts` +`DOH_PROBE_QUERY`/`MOBILECONFIG_FILE_NAME`/`buildMobileconfigUrl`; `limits.formatLimitTargetKey`; `stats.readAllTimeStatsTotals` in-process read; `ownDomainKey`; `users.listAccountUsers`; `profile not found` acct-qualified message; `openStore` guarded `accounts.partner_id` ALTER (the one remaining migration); `buildBlocklistEntries` generator; `CHECK_SERVICES` incl. `api`; `probes.readDigOutput`.
-- `docs/ki/core/README.md`: api no longer "planned" in the intro; Action Guard scopes the no-runtime-deps rule with the api exception; Status log gained the roadmap-7 api landing entry (skeleton 2026-11-29 → phase 1 2026-12-02).
-- `docs/ki/server/01`: `tcp/8080` loopback port row, unbound `performance.conf` cache/prefetch keys, new §3.5 api component (Fastify `127.0.0.1:8080` as `nxd-api`, GET-only `/api/*` routes, `ctl()` → `sudo -n api-ctl` data path, sudoers boundary, loopback/no-auth exposure).
-- `docs/ki/server/README.md`: api row in the Component Interconnect Matrix.
-- `docs/ki/server/04`: `backup.status` writes `TS`/`SIZE`/`COUNT`/`FREE` (`readBackupStatus` reads three — `SIZE` has no reader).
-- `docs/ki/server/05`: `api-ctl` action list completed with `getUsage <days> <accountId>` (1–90).
-- `docs/ki/server/06`: partner commands + full `api-ctl` `allowedActions` set (done pre-summary).
-- `docs/ki/conventions.md`: TS rule scope — `api/` is the npm-workspace exception; deploy-paths list gained `api/` + `package-lock.json`.
+- `docs/ki/core/01-shared-core.md`: added `core/partners/` and `core/pure/doh.ts` to `related_files`; added `cdb-fixture.ts` to entry points; fixed `runEntry` uid check (`process.getuid()`); added `partners/` and `lists` (`readListSourcesStatus`) to Layout; fixed `certs.ts` (`node:crypto` `X509Certificate.validTo`), `users.ts` (`getProfile` via `readProfileRow`), `db.ts` (removed duplicate sweep clause, noted `SQLITE_BUSY` skip), `rows.ts` (`partners` in `StoreRows`, `STORE_TABLES` in `core/system/restore.ts`), `files.ts` (`createFileSnapshot` internal), `whitelist.ts` (`whitelist · N domains` count line).
+- `docs/ki/server/README.md`: Caddy inbound (`0.0.0.0:80`) and outbound (`UDP/TCP 53`); `api` forward target (`sudo -n /usr/bin/node /opt/nxd/commands/api/api-ctl.ts`).
+- `docs/ki/server/01-architecture-and-flow.md`: expanded `/api/accounts/:accountId/...` route paths.
+- `docs/ki/server/02-profiles-and-filtering.md`: `inspect` `whitelist · N domains` count-only output; `show-domains`/`del-domain` missing-store behavior vs `listOwnDomains`/`deleteOwnDomain`.
+- `docs/ki/server/03-security-and-networking.md`: `sudoers-10-timeout` 60 minutes; `ratelimit.stats` logging on user and account limit refusals.
+- `docs/ki/server/04-operations-and-deploy.md`: `deploy-apply.ts` line refs, `/opt/nxd/api/server/server.ts`, `VALID_ACTION` ref, one shared DynHost login.
+- `docs/ki/server/05-monitoring-and-cli.md`: removed duplicate `status-page.ts` in `related_files`, `GET /api/accounts/:accountId/usage/:days`, `inspect` `whitelist · N domains` count line, `caddy-out` `UDP/TCP 53`.
+- `docs/ki/server/06-conventions.md`: noted `commands` and `api-ctl` in `server/links` without `command-list.ts` entries.
 
 **Evidence**:
-- Verified: every edited statement against the cited code/config this session (`api/server/{config,server,ctl,handlers}.ts`, `api/routes/*.ts`, `commands/api/api-ctl.ts`, `server/systemd/api.service*`, `server/system/sudoers-20-nxd-api`, `server/unbound/performance.conf`, `core/checks/{probes,status,check}.ts`, `core/system/backups.ts`, `core/runtime/{cli,bin,fsx,errors}.ts`, `core/pure/doh.ts`, `core/dnsdist/{limits,stats}.ts`, `core/users/{own-domains,users}.ts`, `core/profiles/mobileconfig.ts`, `core/store/db.ts`, `core/lists/blocklist.ts`, scout-verified export lists).
-- Verified: scout reports — server scout zero contradictions; core scout leads all re-read before editing.
-- Verified: `git diff -- docs/ki/` contains only intended lines; secret-pattern grep clean — command output this session.
+- Verified: every edited statement against its cited source file and line in this session.
+- Verified: independent docs review (`reviewer`, `full-review` profile) — round 1 found 2 low (both fixed), round 2 no findings (`.agents/reports/review-sync-kis.md`).
+- Verified: secret-pattern grep on `git diff -- docs/ki/` clean.
 
 **Unverified / open**:
-- `docs/ki/README.md` still lists `api/` → `docs/ki/api/` as Planned — the api skeleton is live and its behavior is documented inside the server modules; whether `docs/ki/api/` should become its own Active domain is the owner's call (flagged, not changed).
-- Server scout could not read three >2000-char KI line tails (KI-05:96, KI-02:129, KI-06:29); tails spot-recovered via `cut`/`sed` and match the code.
-- `/etc/ufw/user.rules` (KI-03 SSH restriction) and the sshd `KexAlgorithms` runtime claim are not repo state — owner can check on `mini`.
+- `docs/ki/server/04-operations-and-deploy.md:175-176` DR step 5 (`chown -R root:_dnsdist /opt/nxd/dns/data`, `chmod 750`) left unchanged because `core/system/restore.ts:252-256` and `docs/manual/05-recovery.md:104` still reference it — owner call to retire together.
+- `docs/ki/README.md` still lists `api/` → `docs/ki/api/` as Planned — owner call when to promote it to Active.
+- Live server state on `mini` (`/etc/sudoers.d/10-timeout`, `/etc/ufw/user.rules`) not in repo.
 
-**Execution Rules**: KIs outrank code — only lines the code contradicts or clearly omits were changed; dated Status entries left as history.
+**Execution Rules**: KIs outrank code — only lines the code contradicted or omitted were updated.
 
 **Current Status / TODOs**:
 - [x] audit both Active domains
-- [x] verify scout leads, edit KIs
-- [x] work-log + `sync-kis-state`
-- [x] owner review → commit + push (owner approved)
+- [x] verify scout leads and apply KI edits
+- [x] independent change review (round 2 clean)
+- [x] work-log + archive + `sync-kis-state`
 
 **Blockers**: None
 
-**Files Modified**: docs/ki/conventions.md, docs/ki/core/{README.md,01-shared-core.md}, docs/ki/server/{README.md,01-architecture-and-flow.md,04-operations-and-deploy.md,05-monitoring-and-cli.md,06-conventions.md}, docs/work-log.md
+**Files Modified**: docs/ki/core/01-shared-core.md, docs/ki/server/{README.md,01-architecture-and-flow.md,02-profiles-and-filtering.md,03-security-and-networking.md,04-operations-and-deploy.md,05-monitoring-and-cli.md,06-conventions.md}, docs/work-log.md, docs/work-log-archive/2026-12.md
 **Plan**: None
-**Verification Status**: N/A
+**Git Context**: audited `dd89d63`
+**Cycle**: Started 2026-12-11 14:10; Finished 2026-12-11 14:23; Plan rounds -; Change rounds 2; Owner steps -/-
+
+**Verification Status**: Reviewed (docs) - no open findings
 **Pushed**: With this commit
-**Deployed**: Not needed (docs only, not in `server/manifest`)
+**Deployed**: Not needed
 **Status**: Done
-**Git Context**: audited `9b70312`
 
 ## [2026-12-10 14:23] [nxd] [main] core boring batch 23 — network events and WireGuard
 
