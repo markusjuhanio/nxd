@@ -29,15 +29,19 @@ export const buildCategoryMask = (
   return mask;
 };
 
-export const decodeCategoryMask = (mask: number): ListCategory[] =>
-  LIST_CATEGORIES.filter((_, bitIndex) => (mask & (1 << bitIndex)) !== 0);
+export const decodeCategoryMask = (mask: number): ListCategory[] => {
+  return LIST_CATEGORIES.filter(
+    (_, bitIndex) => (mask & (1 << bitIndex)) !== 0,
+  );
+};
 
 // blocklist.cdb value: byte 0 = categories that block this exact name
 // only, byte 1 = categories that block this name and everything below
 // it. dnsdist first uses the most specific listed ancestor, so the
 // generator copies every listed ancestor's byte-1 mask into the child.
-export const encodeBlocklistValue = (exact: number, below: number): Buffer =>
-  Buffer.from([exact & 0xff, below & 0xff]);
+export const encodeBlocklistValue = (exact: number, below: number): Buffer => {
+  return Buffer.from([exact & 0xff, below & 0xff]);
+};
 
 export const decodeBlocklistValue = (
   valueBytes: Uint8Array,

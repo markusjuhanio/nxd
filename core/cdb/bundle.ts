@@ -33,7 +33,6 @@ import { run } from '../runtime/exec.ts';
 import { withFileLock } from '../runtime/fsx.ts';
 import { iterateCdbRecords, lookupCdbValue, parseCdbImage } from './read.ts';
 
-// a freshly built file to install into the version
 export interface BundleFile {
   name: string;
   path: string;
@@ -56,8 +55,9 @@ const CURRENT = 'current';
 const KEEP_VERSIONS = 3;
 const MANIFEST = 'MANIFEST';
 
-const computeFileSha256 = (path: string): string =>
-  createHash('sha256').update(readFileSync(path)).digest('hex');
+const computeFileSha256 = (path: string): string => {
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+};
 
 interface ManifestFile {
   name: string;
@@ -339,4 +339,6 @@ export const openCurrentCdb = (
 // by hand.
 export const readCurrentBundleVersion = (
   context: ServerContext,
-): number | null => readManifest(context.bundleDir)?.version ?? null;
+): number | null => {
+  return readManifest(context.bundleDir)?.version ?? null;
+};

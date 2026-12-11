@@ -168,7 +168,7 @@ export const writeCdbImageStream = (
     try {
       closeSync(fileDescriptor);
     } catch {
-      /* already closed */
+      // already closed
     }
   };
   try {
@@ -278,7 +278,7 @@ export const writeCdbImageStream = (
     try {
       unlinkSync(temporaryPath);
     } catch {
-      /* already gone */
+      // already gone
     }
     throw error;
   }

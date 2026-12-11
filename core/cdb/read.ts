@@ -175,7 +175,7 @@ export const readCdbRecordCount = (path: string): number | null => {
     try {
       closeSync(fileDescriptor);
     } catch {
-      /* already closed */
+      // already closed
     }
   }
 };

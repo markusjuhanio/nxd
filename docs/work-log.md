@@ -1,3 +1,35 @@
+## [2026-12-11 20:39] [nxd] [main] core boring domain refactor D4 — cdb modules
+
+**Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/cdb/`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-domain-04-cdb.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-04-cdb.md) — Complexity 2/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Clean `core/cdb/` (`bundle.ts`, `names.ts`, `read.ts`, `records.ts`, `write.ts`) with zero behavior change; leave `decide.ts` untouched.
+
+**Walkthrough Summary**:
+- Converted expression-body arrows to block-body arrows (`reverseDomainLabels`, `decodeCategoryMask`, `encodeBlocklistValue`, `computeFileSha256`, `readCurrentBundleVersion`), normalized `/* ... */` comments to `// ...`, and kept all binary format, wire-encoding, and bundle-publishing spec comments.
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok`, `node --check` clean, `tsc --noEmit`, `eslint .`, `prettier --check core/cdb/`, and `npm test` (801/801 passing).
+- Verified: independent change review (`full-review` profile) — round 1 no findings (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved.
+
+**Current Status / TODOs**:
+- [x] plan approval, implement D4, verification suite green, independent change review, commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/cdb/{bundle,names,read,records,write}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-04-cdb.md
+**Git Context**: base `972f0ed`
+**Cycle**: Started 2026-12-11 20:37; Finished 2026-12-11 20:39; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (can wait until series completes)
+**Status**: Done
+
 ## [2026-12-11 20:36] [nxd] [main] core boring domain refactor D3 — store modules
 
 **Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/store/`.

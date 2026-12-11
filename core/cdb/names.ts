@@ -64,5 +64,6 @@ export const decodeDnsWireName = (wireBytes: Uint8Array): string => {
 // 'x.ads.example.com' → 'com.example.ads.x' — a sort key whose order
 // is parent-first, so a sorted scan can propagate a parent's
 // "name and below" set down to listed children in one pass.
-export const reverseDomainLabels = (name: string): string =>
-  name.split('.').reverse().join('.');
+export const reverseDomainLabels = (name: string): string => {
+  return name.split('.').reverse().join('.');
+};
