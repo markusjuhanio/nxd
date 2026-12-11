@@ -1,8 +1,3 @@
-// core/store/tables/users.ts — the users + profiles tables: their
-// CREATE text, row types and read/write helpers. they stay in one
-// file — the profiles FK references users. every lookup keys on the
-// (acct, user) pair — a bare user name can exist under several
-// accounts.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { NxdError } from '../../runtime/errors.ts';
@@ -31,8 +26,6 @@ CREATE TABLE IF NOT EXISTS profiles (
 CREATE UNIQUE INDEX IF NOT EXISTS profiles_acct_user_profile ON profiles (acct, user, profile);
 `;
 
-// UserRow is the users table's {user, acct} pair — the shape
-// resolveUser consumes.
 export interface UserRow {
   acct: string;
   user: string;
@@ -82,7 +75,10 @@ export const getUserRow = (
   const result = database
     .prepare('SELECT acct, user FROM users WHERE acct = ? AND user = ?')
     .get(acct, user);
-  return result === undefined ? null : parseUserRow(result);
+  if (result === undefined) {
+    return null;
+  }
+  return parseUserRow(result);
 };
 
 export const insertUserRow = (database: DatabaseSync, row: UserRow): void => {
@@ -117,11 +113,12 @@ export const getProfileRow = (
   const result = database
     .prepare(`${PROFILE_SELECT} WHERE acct = ? AND user = ? AND profile = ?`)
     .get(acct, user, profile);
-  return result === undefined ? null : parseProfileRow(result);
+  if (result === undefined) {
+    return null;
+  }
+  return parseProfileRow(result);
 };
 
-// all profile rows in seq order, or one user's when acct+user are
-// given, or one account's when only acct is given.
 export const listProfileRows = (
   database: DatabaseSync,
   acct?: string,
@@ -207,8 +204,6 @@ export const updateProfileCredentialField = (
   return Number(result.changes);
 };
 
-// stats_off on every profile row of the user — 'on' clears the flag,
-// 'off' sets it.
 export const setProfileStatsOff = (
   database: DatabaseSync,
   acct: string,

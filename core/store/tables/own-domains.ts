@@ -1,10 +1,3 @@
-// core/store/tables/own-domains.ts — the own_domains table: its
-// CREATE text, the row types and every helper that reads or writes
-// it. level is 'profile' (acct+user+profile set), 'user' (acct+user
-// set, profile '') or 'account' (acct set, user/profile ''); kind
-// 'regex' is the (\.|^)name$ shape — name and below. the UNIQUE
-// index allows an allow+deny pair on the same name/kind but
-// collapses exact duplicates.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { NxdError } from '../../runtime/errors.ts';
@@ -56,8 +49,6 @@ const OWN_DOMAIN_SELECT =
   'SELECT level, acct, user, profile, name, kind, action, comment ' +
   'FROM own_domains';
 
-// own_domains rows in the UNIQUE key's order — the deterministic view
-// the tests and readers share.
 export const listOwnDomainRows = (database: DatabaseSync): OwnDomainRow[] => {
   return database
     .prepare(
@@ -67,8 +58,6 @@ export const listOwnDomainRows = (database: DatabaseSync): OwnDomainRow[] => {
     .map(parseOwnDomainRow);
 };
 
-// the (level, acct, user, profile) tuple own_domains rows key on —
-// unused components are ''.
 export interface OwnDomainKey {
   acct: string;
   level: OwnDomainRow['level'];
@@ -129,7 +118,6 @@ export const countOwnDomainRows = (
   return requireNumber((result as Record<string, unknown> | undefined)?.n);
 };
 
-// returns the inserted row count (0 = the row was already there).
 export const insertOwnDomainRow = (
   database: DatabaseSync,
   row: OwnDomainRow,
@@ -153,11 +141,6 @@ export const insertOwnDomainRow = (
   return Number(result.changes);
 };
 
-// with only the key, every row of one own target is dropped (the
-// delete lifecycles' in-transaction sweep). with name and kind given
-// too, the delete narrows to one rule's rows, both actions (the part
-// del-domain writes in the store).
-// returns the deleted row count.
 export const deleteOwnDomainRows = (
   database: DatabaseSync,
   key: OwnDomainKey,

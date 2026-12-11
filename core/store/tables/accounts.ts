@@ -1,5 +1,3 @@
-// core/store/tables/accounts.ts — the accounts table: its CREATE
-// text, the AccountRow type and every helper that reads or writes it.
 // quota values stay exact text so '08' keeps its leading zero.
 import type { DatabaseSync } from 'node:sqlite';
 
@@ -56,7 +54,10 @@ export const getAccountRow = (
         'FROM accounts WHERE id = ?',
     )
     .get(id);
-  return result === undefined ? null : parseAccountRow(result);
+  if (result === undefined) {
+    return null;
+  }
+  return parseAccountRow(result);
 };
 
 export const insertAccountRow = (

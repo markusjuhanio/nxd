@@ -1,7 +1,3 @@
-// core/store/tables/limits.ts — the limits table: its CREATE text,
-// the row types and every helper that reads or writes it. scope is
-// 'ip' (per-IP, '_' components), 'account' (@<acct> shared limit) or
-// 'user' (per-user limit); unused components stay ''.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { userKey } from '../../pure/format.ts';
@@ -26,9 +22,6 @@ export interface LimitRow {
   value: string;
 }
 
-// formatLimitRowKey maps a LimitRow back to the flat key the readers use:
-// '_ip' for the per-IP limit, '@<acct>' for the account limit,
-// 'acct/user' for the per-user limit.
 export const formatLimitRowKey = (row: LimitRow): string => {
   if (row.scope === 'ip') {
     return '_ip';

@@ -144,7 +144,7 @@ export const runStoreTransaction = async <T>(
     try {
       database.exec('ROLLBACK');
     } catch {
-      /* already rolled back */
+      // already rolled back
     }
     if (isBusyError(error)) {
       throw new NxdError('failed', 'data store is busy, try again');

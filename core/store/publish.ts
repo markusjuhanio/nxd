@@ -44,7 +44,6 @@ const collectSampledEntries = function* collectSampledEntries(
   }
 };
 
-// removes the temporary cdb directory on success and failure.
 const withTemporaryDirectory = async <T>(
   prefix: string,
   action: (temporaryDirectory: string) => Promise<T>,
@@ -117,7 +116,6 @@ const buildUsersAndConfigCdbInputs = (
   return { configEntries, configKeys, userEntries, userKeys };
 };
 
-// rebuilds users.cdb and config.cdb from the open store as one bundle version.
 export const publishUsersAndConfigCdb = async (
   context: ServerContext,
   database: DatabaseSync,
@@ -155,7 +153,6 @@ export const publishUsersAndConfigCdb = async (
   });
 };
 
-// rebuilds blocklist.cdb from the downloaded lists and publishes it.
 export const publishBlocklistCdb = async (
   context: ServerContext,
   database: DatabaseSync,

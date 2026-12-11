@@ -1,5 +1,3 @@
-// core/store/tables/debug.ts — the debug_expiries table: its CREATE
-// text, the DebugRow type and every helper that reads or writes it.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { requireText } from '../guards.ts';

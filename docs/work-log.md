@@ -1,3 +1,36 @@
+## [2026-12-11 20:36] [nxd] [main] core boring domain refactor D3 — store modules
+
+**Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/store/`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-domain-03-store.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-03-store.md) — Complexity 3/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Clean `core/store/` (`db.ts`, `rows.ts`, `publish.ts`, `tables/*.ts`) with zero behavior change; leave `guards.ts` and `schema.ts` untouched.
+
+**Walkthrough Summary**:
+- Stripped redundant file headers and narrative comments across `core/store/` while keeping `ctl.ts`-style why/spec comments (`0o711`/`0o600`, WAL pragma order, FK delete order, `stripNewlines` log-forging note).
+- Replaced return ternaries in `getAccountRow`, `getPartnerRow`, `getUserRow`, and `getProfileRow` with explicit guard clauses, and normalized `/* already rolled back */` in `db.ts`.
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok`, `node --check` clean, `tsc --noEmit`, `eslint .`, `prettier --check core/store/`, and `npm test` (801/801 passing).
+- Verified: independent change review (`full-review` profile) — round 1 no findings (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved.
+
+**Current Status / TODOs**:
+- [x] plan approval, implement D3, verification suite green, independent change review, commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/store/{db,publish,rows}.ts, core/store/tables/{accounts,debug,limits,lists,own-domains,partners,safesearch,users}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-03-store.md
+**Git Context**: base `61fe300`
+**Cycle**: Started 2026-12-11 20:33; Finished 2026-12-11 20:36; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (can wait until series completes)
+**Status**: Done
+
 ## [2026-12-11 20:27] [nxd] [main] core boring domain refactor D2 — runtime helpers
 
 **Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/runtime/`.

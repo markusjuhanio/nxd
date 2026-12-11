@@ -1,7 +1,3 @@
-// core/store/tables/partners.ts — the partners table: its CREATE
-// text, the PartnerRow type and every helper that reads or writes it.
-// a partner is an IT company that can own several customer accounts;
-// accounts.partner_id links them (NULL = a direct account).
 import type { DatabaseSync } from 'node:sqlite';
 
 import { requireText } from '../guards.ts';
@@ -42,7 +38,10 @@ export const getPartnerRow = (
   const result = database
     .prepare('SELECT id, name, contact FROM partners WHERE id = ?')
     .get(id);
-  return result === undefined ? null : parsePartnerRow(result);
+  if (result === undefined) {
+    return null;
+  }
+  return parsePartnerRow(result);
 };
 
 export const insertPartnerRow = (
