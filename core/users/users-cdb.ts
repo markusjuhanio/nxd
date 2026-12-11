@@ -1,15 +1,3 @@
-// core/users/users-cdb.ts — build users.cdb entries from the store:
-// one v1 user record per profile, keyed by the SNI credential (DoH
-// and DoT) and by the `u/<acct>/<user>/<profile>` alias dnsdist.conf's
-// BINDS table uses for subnet binds. the record carries the profile's
-// blocklist categories, the per-user and per-account qps limits, the
-// debug expiry, the stats and threat-log flags and the own-domain
-// rules. own-domain merge: user and account rows hit every profile
-// of the target, but their allows reach only default and ads (kids
-// and threat never inherit a parent's allow); profile rows hit their
-// own profile; an allow beats a deny on name+kind. the optional
-// globalAllow list (nxd-whitelist, core/lists/whitelist.ts) seeds
-// every record's merge — it reaches kids and threat too.
 import type { DatabaseSync } from 'node:sqlite';
 
 import type { OwnDomainRule, UserRecord } from '../cdb/records.ts';

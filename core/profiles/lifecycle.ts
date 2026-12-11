@@ -1,10 +1,3 @@
-// core/profiles/lifecycle.ts — the profile write side: add/delete
-// profile and the secret rotations as typed functions — data out,
-// NxdError/ExecError on failure, no io, no prompts, no exit codes.
-// commands print and confirm. every mutation is one writeStore
-// transaction — the duplicate/quota checks run on the transaction's
-// own rows, each write appends a data.log audit line and the bundle
-// republish is the only publish.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { randomBytes } from 'node:crypto';
@@ -235,7 +228,7 @@ export const addProfile = async (
         { audit: `add-profile ${userKey(account, user)} ${profile} rollback` },
       );
     } catch {
-      /* best-effort rollback */
+      // best-effort rollback
     }
 
     throw new NxdError('failed', 'failed, restoring old files');
@@ -268,7 +261,7 @@ export const addProfile = async (
         })
       )[0] ?? '';
   } catch {
-    /* failure-tolerant */
+    // failure-tolerant
   }
   // the protected section is over, the row stays from here on
   return {

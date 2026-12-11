@@ -1,6 +1,3 @@
-// core/users/users.ts — the store's users/profiles readers; the
-// store is the only data source. a user is always the (acct, user)
-// pair — the bare name can exist under several accounts.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { readLimitMap, readLimitValue } from '../dnsdist/limits.ts';
@@ -19,11 +16,6 @@ import {
   listUserRows,
   type ProfileRow,
 } from '../store/tables/users.ts';
-
-// ---------- store readers ----------
-// the users/profiles read side queries the store's profiles and users
-// tables. a missing store reads as an empty set; seq order keeps the
-// row order.
 
 // readProfiles returns all profile rows in seq order, one user's
 // rows when the pair is given, or one account's when only account is.
@@ -117,11 +109,6 @@ export const requireUser = (
   }
   return { acct: account, user };
 };
-
-// ---------- typed read functions ----------
-// the show-* commands' data as plain objects: no io, no exit codes;
-// failures are NxdError/ExecError. the data comes from the store's
-// profiles table and limits table.
 
 export interface ListedRow {
   account: string;

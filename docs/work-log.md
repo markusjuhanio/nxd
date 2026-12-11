@@ -1,3 +1,36 @@
+## [2026-12-11 20:48] [nxd] [main] core boring domain refactor D7 — users and profiles modules
+
+**Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/users/` and `core/profiles/`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-domain-07-users-profiles.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-07-users-profiles.md) — Complexity 2/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Clean `core/users/{users,lifecycle,own-domains,users-cdb}.ts` and `core/profiles/{lifecycle,mobileconfig}.ts` with zero behavior change.
+
+**Walkthrough Summary**:
+- Removed redundant file headers, section banners, and obvious step comments while keeping `ctl.ts`-style business-rule, rollback, and security-guard comments.
+- Normalized `/* ... */` inline comments to `// ...` and converted `capitalize` in `mobileconfig.ts` to block-body arrow.
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok`, `node --check` clean, `tsc --noEmit`, `eslint .`, `prettier --check core/users/ core/profiles/`, and `npm test` (801/801 passing).
+- Verified: independent change review (`full-review` profile) — round 1 no findings (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved.
+
+**Current Status / TODOs**:
+- [x] plan approval, implement D7, verification suite green, independent change review, commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/users/{users,lifecycle,own-domains,users-cdb}.ts, core/profiles/{lifecycle,mobileconfig}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-07-users-profiles.md
+**Git Context**: base `9a2a30a`
+**Cycle**: Started 2026-12-11 20:46; Finished 2026-12-11 20:48; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (can wait until series completes)
+**Status**: Done
+
 ## [2026-12-11 20:45] [nxd] [main] core boring domain refactor D6 — accounts and partners modules
 
 **Objective & Rationale**: owner request — continue the 11-task domain-folder boring-code refactor of `core/` with `core/accounts/` and `core/partners/`.

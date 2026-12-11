@@ -1,5 +1,3 @@
-// core/profiles/mobileconfig.ts — the iOS DoH .mobileconfig render +
-// S/MIME sign + install.
 import { randomUUID } from 'node:crypto';
 import {
   mkdirSync,
@@ -25,7 +23,6 @@ import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { readProfileRow } from '../users/users.ts';
 
-// fi.nxd.dns.<account>.<user>.<profile>
 export const buildProfileIdentifier = (
   account: string,
   user: string,
@@ -37,8 +34,12 @@ export const buildProfileIdentifier = (
 // "nxd.fi – <Name> (<Recommended|Prof>)": uppercases the first char,
 // 'default' displays as Recommended.
 export const formatProfileTitle = (user: string, profile: string): string => {
-  const capitalize = (value: string) =>
-    value === '' ? value : value[0].toUpperCase() + value.slice(1);
+  const capitalize = (value: string) => {
+    if (value === '') {
+      return value;
+    }
+    return value[0].toUpperCase() + value.slice(1);
+  };
   const profileKind =
     profile === 'default' ? 'Recommended' : capitalize(profile);
   return `nxd.fi – ${capitalize(user)} (${profileKind})`;
@@ -109,7 +110,7 @@ export const readOrCreateProfileUuids = (
   try {
     size = statSync(state).size;
   } catch {
-    /* missing → regenerate */
+    // missing → regenerate
   }
 
   if (size > 0) {
@@ -139,7 +140,6 @@ export const updateProfile = async (
   user: string,
   profile: string,
 ): Promise<{ certificateEndDate: string }> => {
-  // DOMAIN from config.env
   const domain =
     parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
 
@@ -178,7 +178,6 @@ export const updateProfile = async (
     );
   }
 
-  // row.acct defaults to unknown
   const accountName = row.acct || 'unknown';
   const id = buildProfileIdentifier(accountName, user, profile);
   const title = formatProfileTitle(user, profile);
@@ -197,12 +196,10 @@ export const updateProfile = async (
     title,
   });
 
-  // the Caddy ACME cert pair
   const certDir = join(ctx.caddyAcmeDir, domain);
   const certPath = join(certDir, `${domain}.crt`);
   const keyPath = join(certDir, `${domain}.key`);
 
-  // temp workdir, removed on every exit path
   const tmp = mkdtempSync(join(tmpdir(), 'nxd-profile-'));
 
   try {
@@ -210,7 +207,6 @@ export const updateProfile = async (
     const outFile = join(tmp, 'signed.mobileconfig');
     writeFileSync(inFile, xml);
 
-    // openssl smime -sign … der
     await run(
       [
         programPaths.openssl,
@@ -233,7 +229,6 @@ export const updateProfile = async (
       { runner: ctx.dependencies.runner },
     );
 
-    // install -d 755 + install -m 644
     const outputDir = join(ctx.profileRoot, downloadPath);
     await run(
       [

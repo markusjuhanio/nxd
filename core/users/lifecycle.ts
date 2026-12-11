@@ -1,10 +1,3 @@
-// core/users/lifecycle.ts — the user write side: add user (name,
-// the 'default' profile, an optional rate limit), delete user
-// (all profiles, the limit, the user-level own-domain rows), set
-// the stats and threat-log flags. addUser's quota and duplicate
-// checks run inside addProfile's transaction through its checks
-// hook; the flag writes go through writeStore. Typed: data out,
-// NxdError / ExecError on failure, no io/prompts/exit codes.
 import type { DatabaseSync } from 'node:sqlite';
 
 import type { ServerContext } from '../runtime/context.ts';

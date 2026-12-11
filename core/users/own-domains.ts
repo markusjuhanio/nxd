@@ -1,10 +1,3 @@
-// core/users/own-domains.ts — the own-domain rules: resolving an
-// "<account> <user> <profile|all>" or "@<account>" target, listing
-// a level's rules, and the write side. an own_domains row is keyed
-// by (level, acct, user, profile) with '' for unused components;
-// the publish path rebuilds users.cdb about a second after each
-// write. Typed: resolveOwnTarget takes an OwnTargetSpec and throws
-// NxdError; the write functions take the parsed domain.
 import type { ParsedOwnDomain } from '../pure/validate.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
@@ -200,8 +193,6 @@ export const listOwnDomains = (
     (rule) => `${rule.action} ${formatOwnDomain(rule.kind, rule.name)}`,
   );
 };
-
-// ---------- write side ----------
 
 export type OwnAction = 'allow' | 'deny';
 
