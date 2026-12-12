@@ -5,8 +5,11 @@
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { userKey } from '../../core/pure/format.ts';
-import { compareStrings, formatQpsLimit } from '../../core/pure/format.ts';
+import {
+  compareStrings,
+  formatQpsLimit,
+  userKey,
+} from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { listUsers } from '../../core/users/users.ts';
 
@@ -27,26 +30,24 @@ export const main = (
       compareStrings(a.user, b.user) ||
       compareStrings(a.line, b.line),
   );
-  let out = '';
-  let pa = '';
-  let pu = '';
+  let output = '';
+  let previousAccount = '';
+  let previousUser = '';
 
-  for (const r of rows) {
-    if (r.account !== pa) {
-      if (pa !== '') {
-        out += '\n';
-      }
-      out += `${r.account} · shared limit: ${formatQpsLimit(r.accountLimit)}\n`;
-      pa = r.account;
-      pu = '';
+  for (const row of rows) {
+    if (row.account !== previousAccount) {
+      const separator = previousAccount === '' ? '' : '\n';
+      output += `${separator}${row.account} · shared limit: ${formatQpsLimit(row.accountLimit)}\n`;
+      previousAccount = row.account;
+      previousUser = '';
     }
-    if (r.userKey !== pu) {
-      out += `  ${r.userKey} · per-profile limit: ${formatQpsLimit(r.userLimit)}\n`;
-      pu = r.userKey;
+    if (row.userKey !== previousUser) {
+      output += `  ${row.userKey} · per-profile limit: ${formatQpsLimit(row.userLimit)}\n`;
+      previousUser = row.userKey;
     }
-    out += `    ${r.profile}\n`;
+    output += `    ${row.profile}\n`;
   }
-  io.stdout.write(out);
+  io.stdout.write(output);
   return 0;
 };
 

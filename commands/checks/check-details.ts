@@ -117,34 +117,29 @@ export const main = async (
   }
   io.stdout.write('\n');
   io.stdout.write(`SECURITY · limits ${lim} · dropped ${drp} · files ${fs}\n`);
-  if (d.limits.ip + d.limits.user > 0) {
-    for (const e of d.limits.entries) {
-      io.stdout.write(
-        `  ${padLeft(e.value, 6)} · ${e.key === 'ip' ? 'per-IP limit' : e.key}\n`,
-      );
-    }
+  const limitEntries = d.limits.ip + d.limits.user > 0 ? d.limits.entries : [];
+  for (const entry of limitEntries) {
+    io.stdout.write(
+      `  ${padLeft(entry.value, 6)} · ${entry.key === 'ip' ? 'per-IP limit' : entry.key}\n`,
+    );
   }
   for (const { count, fields } of d.dropped) {
     io.stdout.write(
       `  ${padLeft(String(count), 6)} · ${fields[0] ?? ''} ${fields[1] ?? ''} ${fields[2] ?? ''}\n`,
     );
   }
-  if (fs !== 'OK') {
-    const rest = d.files.changes;
-    for (const line of rest.slice(0, 3)) {
-      const clean = line.replace(/^ +/, '');
-      const s = clean.split(/\s+/)[0] ?? '';
-      // the path is fields 2+ joined by single spaces
-      let p = clean.split(/\s+/).slice(1).join(' ');
-      if (p.length > 35) {
-        p = `..${p.slice(p.length - 35)}`;
-      }
-      io.stdout.write(`  ${padRight(s, 7)} · ${p}\n`);
-    }
-    const m = rest.length;
-    if (m > 3) {
-      io.stdout.write(`  + ${m - 3} more\n`);
-    }
+  const fileChanges = fs === 'OK' ? [] : d.files.changes;
+  for (const line of fileChanges.slice(0, 3)) {
+    const fields = line.replace(/^ +/, '').split(/\s+/);
+    const changeKind = fields[0] ?? '';
+    // the path is fields 2+ joined by single spaces
+    const rawPath = fields.slice(1).join(' ');
+    const shortPath =
+      rawPath.length > 35 ? `..${rawPath.slice(rawPath.length - 35)}` : rawPath;
+    io.stdout.write(`  ${padRight(changeKind, 7)} · ${shortPath}\n`);
+  }
+  if (fileChanges.length > 3) {
+    io.stdout.write(`  + ${fileChanges.length - 3} more\n`);
   }
   io.stdout.write('\n');
   io.stdout.write(`UPKEEP · ${bkText}\n`);

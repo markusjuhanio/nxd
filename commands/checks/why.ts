@@ -3,6 +3,7 @@
 // this prints the rows. `categories`/`lists` are the bundle's
 // blocklist categories, `sources` their downloaded list URLs,
 // `reason` its decision.
+import type { WhyData } from '../../core/checks/domain.ts';
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -15,6 +16,36 @@ import {
 import { NxdError } from '../../core/runtime/errors.ts';
 
 const USAGE = 'usage: why <account> <user> <profile> <domain>';
+
+// answer stays the live result; reason states the bundle's decision
+// (allow → deny → blocklist → allowed), so a bundle/live disagreement
+// shows as answer and reason contradicting each other. SafeSearch still
+// wins for kids: dnsdist answers before any blocking.
+const describeWhyOutcome = (
+  result: WhyData,
+): { answer: string; reason: string } => {
+  if (result.liveAnswer === '') {
+    return {
+      answer: 'no answer',
+      reason: 'no address (name does not exist, or the query failed)',
+    };
+  }
+  if (result.safeSearch) {
+    return { answer: result.liveAnswer, reason: 'SafeSearch' };
+  }
+  const answer =
+    result.liveAnswer === '0.0.0.0' ? '0.0.0.0 (blocked)' : result.liveAnswer;
+  if (result.ownAllow !== '-') {
+    return { answer, reason: 'own allow rule' };
+  }
+  if (result.ownDeny !== '-') {
+    return { answer, reason: 'own deny rule' };
+  }
+  if (result.lists !== '-') {
+    return { answer, reason: 'blocklist' };
+  }
+  return { answer, reason: 'allowed (no rule matches)' };
+};
 
 export const main = async (
   ctx: ServerContext,
@@ -37,33 +68,7 @@ export const main = async (
     profile: args[2],
     user: args[1],
   });
-  // answer stays the live result; reason states the
-  // bundle's decision (allow → deny → blocklist → allowed), so a
-  // bundle/live disagreement shows as answer and reason contradicting
-  // each other. SafeSearch still wins for kids: dnsdist answers before
-  // any blocking.
-  let answer: string;
-  let reason: string;
-  if (d.liveAnswer === '') {
-    answer = 'no answer';
-    reason = 'no address (name does not exist, or the query failed)';
-  } else if (d.safeSearch) {
-    answer = d.liveAnswer;
-    reason = 'SafeSearch';
-  } else {
-    answer = d.liveAnswer === '0.0.0.0' ? '0.0.0.0 (blocked)' : d.liveAnswer;
-    // the decision in precedence order: own allow beats own deny beats
-    // the blocklist beats the default allow
-    if (d.ownAllow !== '-') {
-      reason = 'own allow rule';
-    } else if (d.ownDeny !== '-') {
-      reason = 'own deny rule';
-    } else if (d.lists !== '-') {
-      reason = 'blocklist';
-    } else {
-      reason = 'allowed (no rule matches)';
-    }
-  }
+  const { answer, reason } = describeWhyOutcome(d);
 
   const row = createRowWriter(io, 10);
   io.stdout.write(`why ${d.user}/${d.profile} ${d.domain}\n`);

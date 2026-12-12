@@ -30,11 +30,11 @@ const printSection = (
 ): void => {
   const lines = listOwnDomains(ctx, key);
   io.stdout.write(`${title} · ${lines.length}\n`);
-  if (lines.length > 0) {
-    io.stdout.write(`${lines.map((line) => `  ${line}`).join('\n')}\n`);
-  } else {
+  if (lines.length === 0) {
     io.stdout.write('  none\n');
+    return;
   }
+  io.stdout.write(`${lines.map((line) => `  ${line}`).join('\n')}\n`);
 };
 
 export const main = (
@@ -82,10 +82,12 @@ export const main = (
 
   const { remainingArgs, targetSpec } = parseOwnTargetArgs(args, USAGE);
   const target = resolveOwnTarget(ctx, targetSpec);
-  // an extra arg must be a valid domain; either way, extra args are usage
-  const extraDomain =
-    remainingArgs.length === 1 ? requireOwnDomain(remainingArgs[0]) : null;
-  if (remainingArgs.length > 1 || extraDomain !== null) {
+  if (remainingArgs.length === 1) {
+    // validate a single extra arg first so an invalid domain reports its parse error before usage
+    requireOwnDomain(remainingArgs[0]);
+    throw new NxdError('usage', USAGE);
+  }
+  if (remainingArgs.length > 1) {
     throw new NxdError('usage', USAGE);
   }
   printSection(ctx, io, `own domains · ${target.label}`, ownDomainKey(target));

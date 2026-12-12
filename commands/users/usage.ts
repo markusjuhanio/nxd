@@ -33,8 +33,8 @@ interface SortRow {
 
 // sort by query count, highest first; equal counts sort by the whole
 // line, ascending.
-const sortRows = (rows: SortRow[]): SortRow[] => {
-  return rows.sort(
+const sortRows = <T extends SortRow>(rows: readonly T[]): T[] => {
+  return [...rows].sort(
     (a, b) => b.count - a.count || compareStrings(a.line, b.line),
   );
 };
@@ -68,45 +68,40 @@ export const main = (
     wl += ` (data from ${d.firstDay})`;
   }
 
-  const arows: SortRow[] = d.accounts.map((a) => {
-    const p = pct(a.blocked, a.queries);
+  const accountRows = d.accounts.map((account) => {
+    const percent = pct(account.blocked, account.queries);
     return {
-      count: a.queries,
-      line: `${a.queries}|${a.account}|${p}`,
-      name: a.account,
-      percent: p,
+      count: account.queries,
+      line: `${account.queries}|${account.account}|${percent}`,
+      name: account.account,
+      percent,
+      rows: account.rows,
     };
   });
 
   let out = `USAGE · ${wl}\n\nUSERS\n`;
   out += row('queries', 'account / profile', 'block');
-  for (const a of sortRows(arows)) {
-    out += row(a.count, a.name, a.percent);
-    const acc = d.accounts.find((x) => x.account === a.name);
+  for (const account of sortRows(accountRows)) {
+    out += row(account.count, account.name, account.percent);
 
-    const urows: SortRow[] = (acc?.rows ?? []).map((r) => {
-      if (r.statsOff) {
-        return {
-          count: 0,
-          line: `0|${r.key}|off`,
-          name: `  ${r.key}`,
-          percent: 'off',
-        };
-      }
-      const p = pct(r.blocked, r.queries);
+    const profileRows: SortRow[] = account.rows.map((profile) => {
+      const count = profile.statsOff ? 0 : profile.queries;
+      const percent = profile.statsOff
+        ? 'off'
+        : pct(profile.blocked, profile.queries);
       return {
-        count: r.queries,
-        line: `${r.queries}|${r.key}|${p}`,
-        name: `  ${r.key}`,
-        percent: p,
+        count,
+        line: `${count}|${profile.key}|${percent}`,
+        name: `  ${profile.key}`,
+        percent,
       };
     });
-    for (const u of sortRows(urows)) {
+    for (const profile of sortRows(profileRows)) {
       // stats-off rows print dashes instead of numbers
       out +=
-        u.percent === 'off'
-          ? `  ${padLeft('-', 7)} · ${padLeft('-', 5)} · ${u.name} (stats off)\n`
-          : row(u.count, u.name, u.percent);
+        profile.percent === 'off'
+          ? `  ${padLeft('-', 7)} · ${padLeft('-', 5)} · ${profile.name} (stats off)\n`
+          : row(profile.count, profile.name, profile.percent);
     }
   }
 

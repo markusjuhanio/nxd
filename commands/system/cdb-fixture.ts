@@ -31,8 +31,6 @@ const USAGE =
   'usage: cdb-fixture <dir-under-/tmp> <v1|v2|v1old|garbage|missing|empty>';
 const DIR_RE = /^\/tmp\/[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const VARIANTS = new Set(['v1', 'v2', 'v1old', 'garbage', 'missing', 'empty']);
-// the real /tmp — /private/tmp on the Mac test host
-const TMP_ROOT = realpathSync('/tmp');
 
 // realpath the deepest existing ancestor of dir and re-join the
 // missing tail: a symlinked component (or the dir itself, e.g.
@@ -44,8 +42,10 @@ const resolveTmpDir = (dir: string): string => {
     tail.unshift(basename(cur));
     cur = dirname(cur);
   }
+  // the real /tmp — /private/tmp on the Mac test host
+  const tmpRoot = realpathSync('/tmp');
   const resolved = join(realpathSync(cur), ...tail);
-  if (resolved !== TMP_ROOT && !resolved.startsWith(`${TMP_ROOT}/`)) {
+  if (resolved !== tmpRoot && !resolved.startsWith(`${tmpRoot}/`)) {
     throw new NxdError('usage', USAGE);
   }
   return resolved;

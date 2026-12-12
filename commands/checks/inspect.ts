@@ -24,10 +24,6 @@ import { NxdError } from '../../core/runtime/errors.ts';
 
 const USAGE = 'usage: inspect <account> <user> [profile]';
 
-const catsText = (mask: number): string => {
-  return joinOrDash(decodeCategoryMask(mask), ', ');
-};
-
 const qps = (n: number): string =>
   formatQpsLimit(n === 0 ? undefined : String(n));
 
@@ -40,7 +36,7 @@ const profileBlock = (
   row: (l: string, v: string) => void,
   whitelistKeys: ReadonlySet<string>,
 ): void => {
-  row('categories', catsText(rec.categories));
+  row('categories', joinOrDash(decodeCategoryMask(rec.categories), ', '));
 
   // whitelist allows merge into ownRules untagged — match on below+name
   const own = rec.ownRules.filter(

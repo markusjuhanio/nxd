@@ -40,43 +40,41 @@ export const main = async (
     return result.ok ? 0 : 1;
   }
 
-  if (
-    (action === 'rotate' || action === 'verify' || action === 'rollback') &&
-    args.length === 2 &&
-    ref !== ''
-  ) {
-    if (action === 'verify') {
-      const result = await verifyPreSharedKey(ctx, ref);
-      io.stdout.write(
-        `verify ${result.ipAddress}: ok · handshake ${formatAge(result.ageSeconds)}\n`,
-      );
-      return 0;
-    }
+  const isPeerAction =
+    action === 'rotate' || action === 'verify' || action === 'rollback';
+  if (!isPeerAction || args.length !== 2 || ref === '') {
+    throw new NxdError('usage', wireGuardPreSharedKeyUsage);
+  }
 
-    const peer = resolvePreSharedKeyPeer(ctx, ref);
-    const prompt =
-      action === 'rotate'
-        ? `rotate PSK for ${peer.name}? this breaks the VPN tunnel until the device gets the new config (y/n) `
-        : `roll back PSK for ${peer.name}? this breaks the VPN tunnel again (y/n) `;
-    if (!(await confirmOrCancel(io, prompt))) {
-      return 1;
-    }
-
-    if (action === 'rotate') {
-      const result = await rotatePreSharedKey(ctx, peer.name);
-      io.stdout.write(`PSK rotated for ${peer.name}\n`);
-      io.stdout.write(`client config: ${result.clientPath}\n`);
-      io.stdout.write(`rollback copy: ${result.backupDir}\n`);
-      return 0;
-    }
-
-    const result = await rollbackPreSharedKey(ctx, peer.name);
-    io.stdout.write(`PSK rolled back for ${peer.name}\n`);
-    io.stdout.write(`client config: ${result.clientPath}\n`);
+  if (action === 'verify') {
+    const result = await verifyPreSharedKey(ctx, ref);
+    io.stdout.write(
+      `verify ${result.ipAddress}: ok · handshake ${formatAge(result.ageSeconds)}\n`,
+    );
     return 0;
   }
 
-  throw new NxdError('usage', wireGuardPreSharedKeyUsage);
+  const peer = resolvePreSharedKeyPeer(ctx, ref);
+  const prompt =
+    action === 'rotate'
+      ? `rotate PSK for ${peer.name}? this breaks the VPN tunnel until the device gets the new config (y/n) `
+      : `roll back PSK for ${peer.name}? this breaks the VPN tunnel again (y/n) `;
+  if (!(await confirmOrCancel(io, prompt))) {
+    return 1;
+  }
+
+  if (action === 'rotate') {
+    const result = await rotatePreSharedKey(ctx, peer.name);
+    io.stdout.write(`PSK rotated for ${peer.name}\n`);
+    io.stdout.write(`client config: ${result.clientPath}\n`);
+    io.stdout.write(`rollback copy: ${result.backupDir}\n`);
+    return 0;
+  }
+
+  const result = await rollbackPreSharedKey(ctx, peer.name);
+  io.stdout.write(`PSK rolled back for ${peer.name}\n`);
+  io.stdout.write(`client config: ${result.clientPath}\n`);
+  return 0;
 };
 
 if (isMainModule(import.meta.url)) {

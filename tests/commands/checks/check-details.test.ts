@@ -7,14 +7,18 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/check-details.ts';
+import { main as fileCheckMain } from '../../../commands/system/file-check.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
+  awkHandler,
+  findHandler,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
   makeRunner,
   programPaths,
   stdoutText,
+  xargsHandler,
 } from '../../helpers.ts';
 
 void test('check-details section layout on degraded input', async () => {
@@ -152,4 +156,35 @@ void test('check-details UPKEEP backup text variants', async () => {
     stdoutText(bare.out),
     /^UPKEEP · backup 5h ago · 0 copies · \? free$/m,
   );
+});
+
+void test('check-details SECURITY files non-OK truncates >35-char paths and caps at 3', async () => {
+  const { ctx } = fixtureCtx();
+  const fc = ctx.fileCheckPaths[0];
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [programPaths.awk]: awkHandler,
+    [programPaths.dig]: () => ({ stdout: '' }),
+    [programPaths.find]: findHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.xargs]: xargsHandler,
+  });
+  ctx.dependencies.runner = runner;
+  await runMain(fileCheckMain, ctx, ['accept'], makeIo().io);
+  mkdirSync(join(fc, 'very/long/nested/directory/structure/for/testing'), {
+    recursive: true,
+  });
+  writeFileSync(join(fc, 'a.txt'), '1');
+  writeFileSync(join(fc, 'b.txt'), '2');
+  writeFileSync(join(fc, 'c.txt'), '3');
+  writeFileSync(
+    join(fc, 'very/long/nested/directory/structure/for/testing/d.txt'),
+    '4',
+  );
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, [], io), 0);
+  const text = stdoutText(out);
+  assert.match(text, /^SECURITY · .* · files 4 changed$/m);
+  assert.match(text, /^ {2}added {3}· \.\..{35}$/m);
+  assert.match(text, /^ {2}\+ 1 more$/m);
 });

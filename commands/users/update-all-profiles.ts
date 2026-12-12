@@ -23,25 +23,29 @@ export const main = async (
 
   let failed = 0;
   for (const ref of refs) {
+    if (!isValidName(ref.profile)) {
+      io.stderr.write(`invalid name: ${ref.profile}\n`);
+      failed++;
+      continue;
+    }
+
+    let certificateEndDate: string;
     try {
-      // each row's profile goes through the same check
-      // update-profile applies
-      if (!isValidName(ref.profile)) {
-        throw new Error(`invalid name: ${ref.profile}`);
-      }
-      const { certificateEndDate } = await updateProfile(
+      ({ certificateEndDate } = await updateProfile(
         ctx,
         ref.acct,
         ref.user,
         ref.profile,
-      );
-      for (const line of updatedProfileLines(ref.profile, certificateEndDate)) {
-        io.stdout.write(`${line}\n`);
-      }
+      ));
     } catch (err) {
       // a per-row failure prints its own error and the loop continues
       io.stderr.write(`${errorText(err)}\n`);
       failed++;
+      continue;
+    }
+
+    for (const line of updatedProfileLines(ref.profile, certificateEndDate)) {
+      io.stdout.write(`${line}\n`);
     }
   }
 

@@ -34,84 +34,88 @@ const ipDisplay = (k: string): string => {
   return k.startsWith('_ip') ? `ip${k.slice(3)}` : k;
 };
 
+const parseRateLimitTarget = (
+  args: string[],
+  firstArg: string,
+): { qps: string; target: LimitTarget } => {
+  if (firstArg === 'ip') {
+    return { qps: args[1] ?? '', target: { kind: 'ip' } };
+  }
+  if (firstArg.startsWith('@')) {
+    const account = firstArg.slice(1);
+    if (!isValidAccountId(account)) {
+      throw new NxdError('invalid', 'name must be a-z0-9 (account: @name)');
+    }
+    return { qps: args[1] ?? '', target: { account, kind: 'account' } };
+  }
+  const user = args[1] ?? '';
+  if (user === '') {
+    throw new NxdError('usage', USAGE);
+  }
+  if (!isValidAccountId(firstArg) || !isValidUserName(user)) {
+    throw new NxdError('invalid', 'use a-z and 0-9 in names');
+  }
+  return {
+    qps: args[2] ?? '',
+    target: { account: firstArg, kind: 'user', user },
+  };
+};
+
 export const main = async (
   ctx: ServerContext,
   args: string[],
   io: CommandStreams,
 ): Promise<number> => {
-  // parse the target first: 'ip' is reserved and checked before the
-  // '@account' and '<account> <user>' forms; a single bare arg that is
-  // none of those is a usage error
-  let target: LimitTarget | null;
-  let qps = '';
-  const a0 = args[0] ?? '';
-  if (a0 === '') {
-    target = null; // list mode
-  } else if (a0 === 'ip') {
-    target = { kind: 'ip' };
-    qps = args[1] ?? '';
-  } else if (a0.startsWith('@')) {
-    const acct = a0.slice(1);
-    if (!isValidAccountId(acct)) {
-      throw new NxdError('invalid', 'name must be a-z0-9 (account: @name)');
-    }
-    target = { account: acct, kind: 'account' };
-    qps = args[1] ?? '';
-  } else {
-    const acct = a0;
-    const user = args[1] ?? '';
-    if (user === '') {
-      throw new NxdError('usage', USAGE);
-    }
-    if (!isValidAccountId(acct) || !isValidUserName(user)) {
-      throw new NxdError('invalid', 'use a-z and 0-9 in names');
-    }
-    target = { account: acct, kind: 'user', user };
-    qps = args[2] ?? '';
-  }
-  if (qps !== '' && !isValidQpsLimit(qps)) {
-    throw new NxdError('invalid', 'limit must be a number');
-  }
   if (args.length > 3) {
     throw new NxdError('usage', USAGE);
   }
 
-  const limits = readLimitMap(ctx);
+  const firstArg = args[0] ?? '';
+  if (firstArg === '') {
+    const limits = readLimitMap(ctx);
+    if (limits.size === 0) {
+      io.stdout.write('no limits set\n');
+      return 0;
+    }
+    for (const key of [...limits.keys()].sort(compareStrings)) {
+      io.stdout.write(`${ipDisplay(key)} ${limits.get(key)} qps\n`);
+    }
+    return 0;
+  }
+
+  const { qps, target } = parseRateLimitTarget(args, firstArg);
+  if (qps !== '' && !isValidQpsLimit(qps)) {
+    throw new NxdError('invalid', 'limit must be a number');
+  }
 
   // read mode
   if (qps === '') {
-    if (target === null) {
-      if (limits.size === 0) {
-        io.stdout.write('no limits set\n');
-        return 0;
-      }
-      for (const k of [...limits.keys()].sort(compareStrings)) {
-        io.stdout.write(`${ipDisplay(k)} ${limits.get(k)} qps\n`);
-      }
-      return 0;
-    }
-    const k = formatLimitTargetKey(target);
+    const limits = readLimitMap(ctx);
+    const key = formatLimitTargetKey(target);
     io.stdout.write(
-      `${ipDisplay(k)} ${readLimitValue(limits, k) ?? 'no limit'}\n`,
+      `${ipDisplay(key)} ${readLimitValue(limits, key) ?? 'no limit'}\n`,
     );
     return 0;
   }
 
   // write mode — applyRateLimit owns the store write and throws on failure
-  await applyRateLimit(ctx, target as LimitTarget, qps);
-  const qn = parseInt64(qps);
-  const k = target === null ? '' : formatLimitTargetKey(target);
-  if (target?.kind === 'ip') {
+  await applyRateLimit(ctx, target, qps);
+  if (target.kind === 'ip') {
     io.stdout.write(`per-IP limit: ${qps} qps (0 = off)\n`);
-  } else if (qn === 0n) {
-    io.stdout.write(`limit removed from ${k}\n`);
-  } else if (target?.kind === 'account') {
+    return 0;
+  }
+  const key = formatLimitTargetKey(target);
+  if (parseInt64(qps) === 0n) {
+    io.stdout.write(`limit removed from ${key}\n`);
+    return 0;
+  }
+  if (target.kind === 'account') {
     io.stdout.write(
       `limit for account ${target.account}: ${qps} qps shared by all its profiles\n`,
     );
-  } else {
-    io.stdout.write(`${limitLine(k, qps)}\n`);
+    return 0;
   }
+  io.stdout.write(`${limitLine(key, qps)}\n`);
   return 0;
 };
 

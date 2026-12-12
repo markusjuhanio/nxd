@@ -134,6 +134,11 @@ void test('restore-test happy path prints the full report', async () => {
   assert.equal(await runMain(main, ctx, [bak, '--key', key], io), 0);
   assert.equal(stdoutText(out), FULL_PASS);
   assert.equal(stderrText(err), '');
+  // --key before <backup-file> works identically
+  const { err: err2, io: io2, out: out2 } = makeIo();
+  assert.equal(await runMain(main, ctx, ['--key', key, bak], io2), 0);
+  assert.equal(stdoutText(out2), FULL_PASS);
+  assert.equal(stderrText(err2), '');
 });
 
 void test('restore-test failing checks exit 1 after the summary', async () => {

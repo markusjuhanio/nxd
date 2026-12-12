@@ -157,6 +157,27 @@ void test('rate-limit errors and publish failure', async () => {
   const { err: errU, io: ioU } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa'], ioU), 1);
   assert.equal(stderrText(errU), USAGE);
+  // more than 3 args is a usage error
+  const { err: errMany, io: ioMany } = makeIo();
+  assert.equal(
+    await runMain(main, ctx, ['a1x', 'liisa', '10', 'extra'], ioMany),
+    1,
+  );
+  assert.equal(stderrText(errMany), USAGE);
+  // invalid account or user name
+  const { err: errBadAcct, io: ioBadAcct } = makeIo();
+  assert.equal(await runMain(main, ctx, ['@BAD!', '5'], ioBadAcct), 1);
+  assert.equal(
+    stderrText(errBadAcct),
+    'name must be a-z0-9 (account: @name)\n',
+  );
+  const { err: errBadUser, io: ioBadUser } = makeIo();
+  assert.equal(await runMain(main, ctx, ['a1x', 'BAD!', '5'], ioBadUser), 1);
+  assert.equal(stderrText(errBadUser), 'use a-z and 0-9 in names\n');
+  // ip 0 prints the per-IP line
+  const { io: ioIp0, out: outIp0 } = makeIo();
+  assert.equal(await runMain(main, ctx, ['ip', '0'], ioIp0), 0);
+  assert.equal(stdoutText(outIp0), 'per-IP limit: 0 qps (0 = off)\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@ghost', '5'], io2), 1);
   assert.equal(stderrText(err2), 'no such account: ghost\n');

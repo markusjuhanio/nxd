@@ -5,7 +5,6 @@
 //   usage: restore-test.ts [--key <age-identity-file>] <backup-file>
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
-import type { RestoreItem } from '../../core/system/restore.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -15,16 +14,6 @@ import { testBackupRestore } from '../../core/system/restore.ts';
 const USAGE =
   'usage: restore-test.ts [--key <age-identity-file>] <backup-file>';
 
-const itemLine = (item: RestoreItem): string => {
-  if (item.kind === 'pass') {
-    return `PASS ${item.label}`;
-  }
-  if (item.kind === 'fail') {
-    return `FAIL ${item.label} (needed by ${item.note ?? ''})`;
-  }
-  return `INFO ${item.label}: ${item.note ?? ''}`;
-};
-
 export const main = async (
   ctx: ServerContext,
   args: string[],
@@ -33,28 +22,32 @@ export const main = async (
   // the arg parse: --key takes a value, a
   // second positional or a missing/non-file backup is a usage error
   let key: string | undefined;
-  let bak = '';
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === '--key') {
-      if (i + 1 >= args.length) {
-        throw new NxdError('usage', USAGE);
-      }
-      key = args[++i];
-    } else if (a === '-h' || a === '--help') {
+  let backupPath = '';
+  let index = 0;
+  while (index < args.length) {
+    const arg = args[index];
+    if (arg === '-h' || arg === '--help') {
       throw new NxdError('usage', USAGE);
-    } else {
-      if (bak !== '') {
-        throw new NxdError('usage', USAGE);
-      }
-      bak = a;
     }
+    if (arg === '--key' && index + 1 >= args.length) {
+      throw new NxdError('usage', USAGE);
+    }
+    if (arg === '--key') {
+      key = args[index + 1];
+      index += 2;
+      continue;
+    }
+    if (backupPath !== '') {
+      throw new NxdError('usage', USAGE);
+    }
+    backupPath = arg;
+    index += 1;
   }
-  if (bak === '' || !isFile(bak)) {
+  if (backupPath === '' || !isFile(backupPath)) {
     throw new NxdError('usage', USAGE);
   }
 
-  const r = await testBackupRestore(ctx, { backup: bak, key });
+  const r = await testBackupRestore(ctx, { backup: backupPath, key });
   if (r.kind === 'early') {
     for (const l of r.lines) {
       io.stdout.write(`${l}\n`);
@@ -62,7 +55,15 @@ export const main = async (
     throw new NxdError('failed', r.lines[0] ?? 'restore failed');
   }
   for (const item of r.items) {
-    io.stdout.write(`${itemLine(item)}\n`);
+    if (item.kind === 'pass') {
+      io.stdout.write(`PASS ${item.label}\n`);
+      continue;
+    }
+    if (item.kind === 'fail') {
+      io.stdout.write(`FAIL ${item.label} (needed by ${item.note ?? ''})\n`);
+      continue;
+    }
+    io.stdout.write(`INFO ${item.label}: ${item.note ?? ''}\n`);
   }
   io.stdout.write('---\n');
   io.stdout.write(`result: ${r.pass} passed, ${r.fail} failed\n`);

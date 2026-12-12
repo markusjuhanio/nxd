@@ -1,3 +1,40 @@
+## [2026-12-12 09:41] [nxd] [main] boring-code cleanup 13-2 — commands/
+
+**Objective & Rationale**: owner request — implement roadmap item 13-2 (`commands/` boring-code cleanup) across 14 CLI command files with zero behavior change.
+
+**Implementation Plan Summary**:
+- Plan: [boring-code-task-2-commands.md](file:///Users/markus/.gemini/antigravity/brain/eb2a3a36-5e65-4cf3-bc99-2e6bddc0405e/boring-code-task-2-commands.md) — Complexity 5/10, Plan review: 1 round (no findings), owner approved.
+- Flatten deep nesting and `if/else if` chains, remove thin single-use wrappers, and make side effects explicit across `commands/{users,checks,system}/` (including standalone `collect-evidence.mts`).
+
+**Walkthrough Summary**:
+- `commands/users/` (`rate-limit.ts`, `show-users.ts`, `show-domains.ts`, `update-all-profiles.ts`, `usage.ts`): added upfront guards, flat early returns, non-mutating `sortRows`, and direct row carrying without re-scanning.
+- `commands/checks/` (`check-details.ts`, `debug-log.ts`, `inspect.ts`, `why.ts`): flattened nesting, replaced closure-dispatch `DEBUG_COLORS` with `DEBUG_RESULT_COLORS` + `blocked (` check, removed `catsText`, extracted `describeWhyOutcome`.
+- `commands/system/` (`cdb-fixture.ts`, `lists-update.ts`, `restore-test.ts`, `wg-psk.ts`, `collect-evidence.mts`): moved `realpathSync('/tmp')` and root/umask checks out of module scope, flattened loops and arg parsing, removed `log` and `itemLine` wrappers, and aligned `pipeTar` error handling.
+- Added edge-case tests in `rate-limit.test.ts`, `update-all-profiles.test.ts`, `check-details.test.ts`, and `restore-test.test.ts`; updated `docs/ki/conventions.md` (`:162, :173`) and marked `13-2` done in `docs/plans/roadmap.md`.
+
+**Evidence**:
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check commands/ tests/`, `npm test` (807/807 passing), `node --check commands/system/collect-evidence.mts`, and non-root smoke check on `collect-evidence.mts` (exit 1).
+- Verified: independent change review (`full-review` profile) — round 1 had 1 high finding (`restore-test.ts` omitted), fixed and round 2 returned `no findings` (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: zero behavior change for 13-1..13-5; server deploy on `mini` may wait until `13-1..13-5` finish.
+
+**Current Status / TODOs**:
+- [x] plan approval, implement 13-2, add tests, update docs, local checks, independent change review
+- [ ] commit + push (pending owner approval)
+- [ ] owner deploy + health check on `mini` when convenient
+
+**Blockers**: None
+
+**Files Modified**: commands/checks/{check-details,debug-log,inspect,why}.ts, commands/system/{cdb-fixture,collect-evidence.mts,lists-update,restore-test,wg-psk}.ts, commands/users/{rate-limit,show-domains,show-users,update-all-profiles,usage}.ts, tests/commands/{checks/check-details,system/restore-test,users/rate-limit,users/update-all-profiles}.test.ts, docs/ki/conventions.md, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/.gemini/antigravity/brain/eb2a3a36-5e65-4cf3-bc99-2e6bddc0405e/boring-code-task-2-commands.md
+**Git Context**: base `6337d8c`
+**Cycle**: Started 2026-12-12 09:30; Finished -; Plan rounds 1; Change rounds 2; Owner steps 0/0
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-12 08:57] [nxd] [main] boring-code cleanup 13-1 — api and api-ctl
 
 **Objective & Rationale**: owner request — record the 6-task codebase boring-code cleanup split in `docs/plans/roadmap.md` and complete Task 1 (`api/` and `commands/api/`).

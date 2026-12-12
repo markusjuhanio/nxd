@@ -18,21 +18,12 @@ const ESC = '\u001b';
 
 // debug-log output lines end with the result field — dnsdist.conf's
 // debugLog writes `HH:MM:SS profile TYPE name result` and the
-// last parsed field keeps `blocked (<reason>)` whole. Map the result
-// to the live palette; first match wins and anything unlisted returns
-// the line unchanged.
-const DEBUG_COLORS: [(result: string) => boolean, string][] = [
-  [(r) => r === 'ok', '32'],
-  [(r) => r.startsWith('blocked ('), '31'],
-  [(r) => r === 'safesearch', '33'],
-  [(r) => r === 'refused (limit)', '35'],
-];
-
-const colorDebugLine = (line: string): string => {
-  const result = splitFields(line, 5)[4];
-  const col = DEBUG_COLORS.find(([test]) => test(result))?.[1];
-  return col === undefined ? line : `${ESC}[${col}m${line}${ESC}[0m`;
-};
+// last parsed field keeps `blocked (<reason>)` whole.
+const DEBUG_RESULT_COLORS = new Map<string, string>([
+  ['ok', '32'],
+  ['refused (limit)', '35'],
+  ['safesearch', '33'],
+]);
 
 export const main = async (
   ctx: ServerContext,
@@ -51,10 +42,19 @@ export const main = async (
   // tail the log; lines are colored by result on a tty
   // only — pipes stay plain
   const h = stream([programPaths.tail, '-n', '50', '-F', st.logPath], {
-    onLine: (line) =>
-      io.stdout.write(
-        `${io.stdoutIsTerminal === true ? colorDebugLine(line) : line}\n`,
-      ),
+    onLine: (line) => {
+      if (io.stdoutIsTerminal !== true) {
+        io.stdout.write(`${line}\n`);
+        return;
+      }
+      const result = splitFields(line, 5)[4];
+      const color = result.startsWith('blocked (')
+        ? '31'
+        : DEBUG_RESULT_COLORS.get(result);
+      const formatted =
+        color === undefined ? line : `${ESC}[${color}m${line}${ESC}[0m`;
+      io.stdout.write(`${formatted}\n`);
+    },
     runner: ctx.dependencies.runner,
     stderr: 'ignore',
   });

@@ -67,17 +67,6 @@ const BIN = {
   who: '/usr/bin/who',
 } as const;
 
-// root only, private umask; failures print to stderr and exit 1
-if (process.getuid?.() !== 0) {
-  console.error(`run as root: sudo node ${process.argv[1]}`);
-  process.exit(1);
-}
-process.umask(0o077);
-
-const log = (msg: string): void => {
-  console.error(msg);
-};
-
 interface Capture {
   code: number | null;
   stderr: string;
@@ -99,8 +88,8 @@ const capture = (argv: string[]): Promise<Capture> =>
     child.stderr.on('data', (chunk: Buffer) => {
       err.push(chunk);
     });
-    child.on('error', () => {
-      resolve({ code: null, stderr: '', stdout: '' });
+    child.on('error', (err) => {
+      resolve({ code: null, stderr: err.message, stdout: '' });
     });
     child.on('close', (code) => {
       resolve({
@@ -111,13 +100,13 @@ const capture = (argv: string[]): Promise<Capture> =>
     });
   });
 
-const waitClose = (child: ChildProcess): Promise<void> =>
+const waitChild = (child: ChildProcess): Promise<Error | null> =>
   new Promise((resolve) => {
-    child.on('error', () => {
-      resolve();
+    child.on('error', (err) => {
+      resolve(err);
     });
     child.on('close', () => {
-      resolve();
+      resolve(null);
     });
   });
 
@@ -140,19 +129,10 @@ const run = async (
     const child = spawn(argv[0], argv.slice(1), {
       stdio: ['ignore', fd, fd],
     });
-    await new Promise<void>((resolve) => {
-      child.on('error', (err) => {
-        try {
-          writeSync(fd, `${err.message}\n`);
-        } catch {
-          // state file already closed — nothing more to record
-        }
-        resolve();
-      });
-      child.on('close', () => {
-        resolve();
-      });
-    });
+    const spawnError = await waitChild(child);
+    if (spawnError !== null) {
+      writeSync(fd, `${spawnError.message}\n`);
+    }
   } finally {
     closeSync(fd);
   }
@@ -261,276 +241,305 @@ const pipeTar = async (args: string[], filesDir: string): Promise<void> => {
   const unpack = spawn(BIN.tar, ['xf', '-', '-C', filesDir], {
     stdio: ['pipe', 'ignore', 'ignore'],
   });
-  pack.on('error', () => {
+  const stopPack = (): void => {
+    pack.stdout.destroy();
+  };
+  pack.on('error', (err) => {
     // a spawn failure must not leave tar xf waiting on stdin forever
+    console.error(`tar pack failed: ${err.message}`);
     unpack.stdin.destroy();
   });
-  unpack.on('error', () => {
-    pack.stdout.destroy();
+  unpack.on('error', (err) => {
+    console.error(`tar unpack failed: ${err.message}`);
+    stopPack();
   });
-  unpack.on('close', () => {
-    // tar xf gone (early exit included) — close tar cf's stdout so it dies
-    // of SIGPIPE instead of blocking on a readerless pipe
-    pack.stdout.destroy();
-  });
+  unpack.on('close', stopPack);
   // an early tar xf exit gives EPIPE on the pipe — tar cf dies of
-  // SIGPIPE and the run continues to the next dir; swallow it
-  const ignoreStreamError = (): void => {
-    // stream 'error' events carry no information we act on
-  };
-  pack.stdout.on('error', ignoreStreamError);
-  unpack.stdin.on('error', ignoreStreamError);
+  // SIGPIPE and the run continues to the next dir
+  pack.stdout.on('error', (err: Error) => {
+    if ('code' in err && err.code === 'EPIPE') {
+      return;
+    }
+    console.error(`tar pack pipe error: ${err.message}`);
+  });
+  unpack.stdin.on('error', (err: Error) => {
+    if (!('code' in err && err.code === 'EPIPE')) {
+      console.error(`tar unpack pipe error: ${err.message}`);
+    }
+    stopPack();
+  });
   pack.stdout.pipe(unpack.stdin);
-  await Promise.all([waitClose(pack), waitClose(unpack)]);
+  await Promise.all([waitChild(pack), waitChild(unpack)]);
+};
+
+const isDirectory = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory();
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      'code' in err &&
+      (err.code === 'ENOENT' || err.code === 'ENOTDIR')
+    ) {
+      return false;
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`skipping ${path}: ${msg}`);
+    return false;
+  }
+};
+
+const collectEvidence = async (
+  workDir: string,
+  name: string,
+): Promise<void> => {
+  const e = `${workDir}/${name}`;
+  const stateDir = `${e}/state`;
+  const filesDir = `${e}/files`;
+  mkdirSync(stateDir, { recursive: true });
+  mkdirSync(filesDir, { recursive: true });
+
+  console.error('collecting volatile state first (it is lost on shutdown)...');
+  await run(stateDir, 'date.txt', [BIN.date, '-Is']);
+  await run(stateDir, 'uptime.txt', [BIN.uptime]);
+  await run(stateDir, 'who.txt', [BIN.who, '-a']);
+  await run(stateDir, 'w.txt', [BIN.w]);
+  await run(stateDir, 'last.txt', [BIN.last, '-F', '-n', '100']);
+  await run(stateDir, 'lastb.txt', [BIN.lastb, '-F', '-n', '100']);
+
+  await run(stateDir, 'ps.txt', [BIN.ps, 'auxwwf']);
+  await run(stateDir, 'ss.txt', [BIN.ss, '-tupanw']);
+  await run(stateDir, 'ip-addr.txt', [BIN.ip, 'addr']);
+  await run(stateDir, 'ip-route.txt', [BIN.ip, 'route']);
+  await run(stateDir, 'ip-neigh.txt', [BIN.ip, 'neigh']);
+  await run(stateDir, 'ufw.txt', [BIN.ufw, 'status', 'verbose']);
+  await run(stateDir, 'iptables.txt', [BIN.iptablesSave]);
+  await run(stateDir, 'ip6tables.txt', [BIN.ip6tablesSave]);
+  await run(stateDir, 'nft.txt', [BIN.nft, 'list', 'ruleset']);
+
+  await run(stateDir, 'services.txt', [
+    BIN.systemctl,
+    'list-units',
+    '--type=service',
+    '--all',
+    '--no-pager',
+  ]);
+  await run(stateDir, 'timers.txt', [
+    BIN.systemctl,
+    'list-timers',
+    '--all',
+    '--no-pager',
+  ]);
+  await run(stateDir, 'unit-files.txt', [
+    BIN.systemctl,
+    'list-unit-files',
+    '--no-pager',
+  ]);
+
+  await run(stateDir, 'lsmod.txt', [BIN.lsmod]);
+  await run(stateDir, 'mount.txt', [BIN.mount]);
+  await run(stateDir, 'df.txt', [BIN.df, '-h']);
+  await run(stateDir, 'tmp.txt', [
+    BIN.ls,
+    '-laR',
+    '/tmp',
+    '/var/tmp',
+    '/dev/shm',
+  ]);
+  // open files of running processes: deleted-but-running programs show
+  // as "(deleted)"
+  await writeState(
+    stateDir,
+    'proc-exe.txt',
+    '/proc/[0-9]*/exe readlink',
+    procExe,
+  );
+  await writeState(
+    stateDir,
+    'crontabs.txt',
+    'crontab -l -u per /etc/passwd user',
+    crontabs,
+  );
+  await writeState(
+    stateDir,
+    'authorized-keys.txt',
+    'authorized_keys under /root and /home/*',
+    authorizedKeys,
+  );
+  await run(stateDir, 'sudo-users.txt', [BIN.getent, 'group', 'sudo']);
+
+  console.error(
+    'checking installed packages against their checksums (takes a few minutes)...',
+  );
+  await run(stateDir, 'dpkg-verify.txt', [BIN.dpkg, '--verify']);
+  await run(stateDir, 'packages.txt', [BIN.dpkg, '-l']);
+  await run(stateDir, 'apt-history.txt', [BIN.cat, '/var/log/apt/history.log']);
+
+  console.error('listing files changed in the last 7 days...');
+  await run(stateDir, 'recent-files.txt', [
+    BIN.find,
+    '/etc',
+    '/usr',
+    '/opt',
+    '/root',
+    '/home',
+    '/var/lib',
+    '/var/spool',
+    '/srv',
+    '-xdev',
+    '-type',
+    'f',
+    '-newermt',
+    '7 days ago',
+    '-not',
+    '-path',
+    '/var/lib/nxd-stats/*',
+    '-printf',
+    '%TY-%Tm-%Td %TH:%TM %u:%g %m %s %p\\n',
+  ]);
+  await run(stateDir, 'suid-files.txt', [
+    BIN.find,
+    '/',
+    '-xdev',
+    '-type',
+    'f',
+    '(',
+    '-perm',
+    '-4000',
+    '-o',
+    '-perm',
+    '-2000',
+    ')',
+    '-printf',
+    '%TY-%Tm-%Td %u:%g %m %p\\n',
+  ]);
+
+  console.error('copying logs and configuration...');
+  await run(stateDir, 'journal.txt', [
+    BIN.journalctl,
+    '--since',
+    '-3 days',
+    '-o',
+    'short-iso',
+    '--no-pager',
+  ]);
+  await run(stateDir, 'kernel-log.txt', [
+    BIN.journalctl,
+    '_TRANSPORT=kernel',
+    '--since',
+    '-3 days',
+    '-o',
+    'short-iso',
+    '--no-pager',
+  ]);
+
+  for (const d of [
+    '/var/lib/admin-audit',
+    '/var/log',
+    '/etc',
+    '/opt/nxd',
+    '/root/.ssh',
+    '/srv',
+  ]) {
+    if (existsSync(d)) {
+      await pipeTar(['--ignore-failed-read', d], filesDir);
+    }
+  }
+
+  for (const h of homeEntries()) {
+    const sshDir = `/home/${h}/.ssh`;
+    if (!isDirectory(sshDir)) {
+      continue;
+    }
+    // .bash_history may not exist — GNU tar warns and still archives .ssh
+    await pipeTar([sshDir, `/home/${h}/.bash_history`], filesDir);
+  }
+  if (existsSync('/root/.bash_history')) {
+    await pipeTar(['/root/.bash_history'], filesDir);
+  }
+
+  console.error('packing...');
+  // MANIFEST.sha256 over every collected file
+  const manifestFd = openSync(`${e}/MANIFEST.sha256`, 'w');
+  const manifest = spawn(
+    BIN.find,
+    ['.', '-type', 'f', '-exec', BIN.sha256sum, '{}', '+'],
+    { cwd: e, stdio: ['ignore', manifestFd, 'inherit'] },
+  );
+  await waitChild(manifest);
+  closeSync(manifestFd);
+
+  // 'wx' — the /dev/shm name is predictable, so a planted symlink or
+  // an existing file fails the run instead of being followed/written
+  // over. tar writes the archive to stdout, redirected into the fd.
+  const out = `/dev/shm/${name}.tgz`;
+  const outFd = openSync(out, 'wx', 0o600);
+  await waitChild(
+    spawn(BIN.tar, ['czf', '-', '-C', workDir, name], {
+      stdio: ['ignore', outFd, 'inherit'],
+    }),
+  );
+  closeSync(outFd);
+
+  try {
+    const sha = await capture([BIN.sha256sum, out]);
+    writeFileSync(`${out}.sha256`, sha.stdout.replace('  /dev/shm/', '  '), {
+      flag: 'wx',
+    });
+  } catch (err) {
+    // a pre-existing .sha256 must not orphan the fresh .tgz and have
+    // every later retry trip on the orphan — the conflict stays the error
+    rmSync(out, { force: true });
+    throw err;
+  }
+
+  // SUDO_USER is environment input: a `-`-leading or otherwise odd
+  // value would parse as a flag — shape-check it and `--`-guard the
+  // operands anyway
+  const sudoUser = process.env.SUDO_USER ?? '';
+  const user = /^[a-z_][a-z0-9_-]*$/.test(sudoUser) ? sudoUser : 'root';
+  await waitChild(
+    spawn(BIN.chown, ['--', `${user}:`, out, `${out}.sha256`], {
+      stdio: 'inherit',
+    }),
+  );
+  await waitChild(
+    spawn(BIN.chmod, ['600', out, `${out}.sha256`], { stdio: 'inherit' }),
+  );
+  const size = (await capture([BIN.du, '-h', out])).stdout
+    .trim()
+    .split(/\s+/)[0];
+  console.error(
+    `done: ${out} (${size}). copy it to the Mac, compare the .sha256, then delete it from /dev/shm.`,
+  );
 };
 
 const main = async (): Promise<void> => {
+  // root only, private umask; failures print to stderr and exit 1
+  if (process.getuid?.() !== 0) {
+    throw new Error(`run as root: sudo node ${process.argv[1]}`);
+  }
+  process.umask(0o077);
+
   // name, temp dir, cleanup on every exit
   const name = `evidence-${hostname()}-${await dateOut('+%Y%m%d-%H%M%S')}`;
-  const w = mkdtempSync('/dev/shm/.ev.');
-  const e = `${w}/${name}`;
-  const stateDir = `${e}/state`;
-  const filesDir = `${e}/files`;
+  const workDir = mkdtempSync('/dev/shm/.ev.');
   const cleanup = (): void => {
-    rmSync(w, { force: true, recursive: true });
+    rmSync(workDir, { force: true, recursive: true });
   };
   // a signal still cleans up: run cleanup once, then exit 128+signo
-  process.on('SIGHUP', () => {
-    cleanup();
-    process.exit(129);
-  });
-  process.on('SIGINT', () => {
-    cleanup();
-    process.exit(130);
-  });
-  process.on('SIGTERM', () => {
-    cleanup();
-    process.exit(143);
-  });
+  for (const [signal, exitCode] of [
+    ['SIGHUP', 129],
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+  ] as [NodeJS.Signals, number][]) {
+    process.on(signal, () => {
+      cleanup();
+      process.exit(exitCode);
+    });
+  }
   try {
-    mkdirSync(stateDir, { recursive: true });
-    mkdirSync(filesDir, { recursive: true });
-
-    log('collecting volatile state first (it is lost on shutdown)...');
-    await run(stateDir, 'date.txt', [BIN.date, '-Is']);
-    await run(stateDir, 'uptime.txt', [BIN.uptime]);
-    await run(stateDir, 'who.txt', [BIN.who, '-a']);
-    await run(stateDir, 'w.txt', [BIN.w]);
-    await run(stateDir, 'last.txt', [BIN.last, '-F', '-n', '100']);
-    await run(stateDir, 'lastb.txt', [BIN.lastb, '-F', '-n', '100']);
-
-    await run(stateDir, 'ps.txt', [BIN.ps, 'auxwwf']);
-    await run(stateDir, 'ss.txt', [BIN.ss, '-tupanw']);
-    await run(stateDir, 'ip-addr.txt', [BIN.ip, 'addr']);
-    await run(stateDir, 'ip-route.txt', [BIN.ip, 'route']);
-    await run(stateDir, 'ip-neigh.txt', [BIN.ip, 'neigh']);
-    await run(stateDir, 'ufw.txt', [BIN.ufw, 'status', 'verbose']);
-    await run(stateDir, 'iptables.txt', [BIN.iptablesSave]);
-    await run(stateDir, 'ip6tables.txt', [BIN.ip6tablesSave]);
-    await run(stateDir, 'nft.txt', [BIN.nft, 'list', 'ruleset']);
-
-    await run(stateDir, 'services.txt', [
-      BIN.systemctl,
-      'list-units',
-      '--type=service',
-      '--all',
-      '--no-pager',
-    ]);
-    await run(stateDir, 'timers.txt', [
-      BIN.systemctl,
-      'list-timers',
-      '--all',
-      '--no-pager',
-    ]);
-    await run(stateDir, 'unit-files.txt', [
-      BIN.systemctl,
-      'list-unit-files',
-      '--no-pager',
-    ]);
-
-    await run(stateDir, 'lsmod.txt', [BIN.lsmod]);
-    await run(stateDir, 'mount.txt', [BIN.mount]);
-    await run(stateDir, 'df.txt', [BIN.df, '-h']);
-    await run(stateDir, 'tmp.txt', [
-      BIN.ls,
-      '-laR',
-      '/tmp',
-      '/var/tmp',
-      '/dev/shm',
-    ]);
-    // open files of running processes: deleted-but-running programs show
-    // as "(deleted)"
-    await writeState(
-      stateDir,
-      'proc-exe.txt',
-      '/proc/[0-9]*/exe readlink',
-      procExe,
-    );
-    await writeState(
-      stateDir,
-      'crontabs.txt',
-      'crontab -l -u per /etc/passwd user',
-      crontabs,
-    );
-    await writeState(
-      stateDir,
-      'authorized-keys.txt',
-      'authorized_keys under /root and /home/*',
-      authorizedKeys,
-    );
-    await run(stateDir, 'sudo-users.txt', [BIN.getent, 'group', 'sudo']);
-
-    log(
-      'checking installed packages against their checksums (takes a few minutes)...',
-    );
-    await run(stateDir, 'dpkg-verify.txt', [BIN.dpkg, '--verify']);
-    await run(stateDir, 'packages.txt', [BIN.dpkg, '-l']);
-    await run(stateDir, 'apt-history.txt', [
-      BIN.cat,
-      '/var/log/apt/history.log',
-    ]);
-
-    log('listing files changed in the last 7 days...');
-    await run(stateDir, 'recent-files.txt', [
-      BIN.find,
-      '/etc',
-      '/usr',
-      '/opt',
-      '/root',
-      '/home',
-      '/var/lib',
-      '/var/spool',
-      '/srv',
-      '-xdev',
-      '-type',
-      'f',
-      '-newermt',
-      '7 days ago',
-      '-not',
-      '-path',
-      '/var/lib/nxd-stats/*',
-      '-printf',
-      '%TY-%Tm-%Td %TH:%TM %u:%g %m %s %p\\n',
-    ]);
-    await run(stateDir, 'suid-files.txt', [
-      BIN.find,
-      '/',
-      '-xdev',
-      '-type',
-      'f',
-      '(',
-      '-perm',
-      '-4000',
-      '-o',
-      '-perm',
-      '-2000',
-      ')',
-      '-printf',
-      '%TY-%Tm-%Td %u:%g %m %p\\n',
-    ]);
-
-    log('copying logs and configuration...');
-    await run(stateDir, 'journal.txt', [
-      BIN.journalctl,
-      '--since',
-      '-3 days',
-      '-o',
-      'short-iso',
-      '--no-pager',
-    ]);
-    await run(stateDir, 'kernel-log.txt', [
-      BIN.journalctl,
-      '_TRANSPORT=kernel',
-      '--since',
-      '-3 days',
-      '-o',
-      'short-iso',
-      '--no-pager',
-    ]);
-
-    for (const d of [
-      '/var/lib/admin-audit',
-      '/var/log',
-      '/etc',
-      '/opt/nxd',
-      '/root/.ssh',
-      '/srv',
-    ]) {
-      if (existsSync(d)) {
-        await pipeTar(['--ignore-failed-read', d], filesDir);
-      }
-    }
-
-    for (const h of homeEntries()) {
-      const sshDir = `/home/${h}/.ssh`;
-      try {
-        if (!statSync(sshDir).isDirectory()) {
-          continue;
-        }
-      } catch {
-        continue;
-      }
-      // .bash_history may not exist — GNU tar warns and still archives .ssh
-      await pipeTar([sshDir, `/home/${h}/.bash_history`], filesDir);
-    }
-    if (existsSync('/root/.bash_history')) {
-      await pipeTar(['/root/.bash_history'], filesDir);
-    }
-
-    log('packing...');
-    // MANIFEST.sha256 over every collected file
-    const manifestFd = openSync(`${e}/MANIFEST.sha256`, 'w');
-    const manifest = spawn(
-      BIN.find,
-      ['.', '-type', 'f', '-exec', BIN.sha256sum, '{}', '+'],
-      { cwd: e, stdio: ['ignore', manifestFd, 'inherit'] },
-    );
-    await waitClose(manifest);
-    closeSync(manifestFd);
-
-    // 'wx' — the /dev/shm name is predictable, so a planted symlink or
-    // an existing file fails the run instead of being followed/written
-    // over. tar writes the archive to stdout, redirected into the fd.
-    const out = `/dev/shm/${name}.tgz`;
-    const outFd = openSync(out, 'wx', 0o600);
-    await waitClose(
-      spawn(BIN.tar, ['czf', '-', '-C', w, name], {
-        stdio: ['ignore', outFd, 'inherit'],
-      }),
-    );
-    closeSync(outFd);
-
-    try {
-      const sha = await capture([BIN.sha256sum, out]);
-      writeFileSync(`${out}.sha256`, sha.stdout.replace('  /dev/shm/', '  '), {
-        flag: 'wx',
-      });
-    } catch (err) {
-      // a pre-existing .sha256 must not orphan the fresh .tgz and have
-      // every later retry trip on the orphan — the conflict stays the error
-      rmSync(out, { force: true });
-      throw err;
-    }
-
-    // SUDO_USER is environment input: a `-`-leading or otherwise odd
-    // value would parse as a flag — shape-check it and `--`-guard the
-    // operands anyway
-    const sudoUser = process.env.SUDO_USER ?? '';
-    const user = /^[a-z_][a-z0-9_-]*$/.test(sudoUser) ? sudoUser : 'root';
-    await waitClose(
-      spawn(BIN.chown, ['--', `${user}:`, out, `${out}.sha256`], {
-        stdio: 'inherit',
-      }),
-    );
-    await waitClose(
-      spawn(BIN.chmod, ['600', out, `${out}.sha256`], { stdio: 'inherit' }),
-    );
-    const size = (await capture([BIN.du, '-h', out])).stdout
-      .trim()
-      .split(/\s+/)[0];
-    log(
-      `done: ${out} (${size}). copy it to the Mac, compare the .sha256, then delete it from /dev/shm.`,
-    );
+    await collectEvidence(workDir, name);
   } finally {
     cleanup();
   }

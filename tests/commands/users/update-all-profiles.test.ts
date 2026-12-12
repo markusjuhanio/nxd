@@ -113,3 +113,40 @@ void test('update-all-profiles missing store → 0, no spawns', async () => {
   assert.equal(stderrText(err), '');
   assert.equal(calls.length, 0);
 });
+
+void test('update-all-profiles invalid profile name continues and exits 1', async () => {
+  const { ctx } = fixtureCtx({
+    rows: {
+      profiles: [
+        {
+          acct: 'a1x',
+          dl: 'p-aaaaaaaaaaaaaaaa',
+          profile: 'BAD!',
+          sni: 'aaaaaaaaaaaaaaaa.example.com',
+          statsOff: false,
+          threatlogOff: false,
+          user: 'liisa',
+        },
+        {
+          acct: 'a1x',
+          dl: 'p-bbbbbbbbbbbbbbbb',
+          profile: 'default',
+          sni: 'bbbbbbbbbbbbbbbb.example.com',
+          statsOff: false,
+          threatlogOff: false,
+          user: 'liisa',
+        },
+      ],
+    },
+  });
+  seedAcmeCert(ctx);
+  const { runner } = profileRunner();
+  ctx.dependencies.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, [], io), 1);
+  assert.equal(
+    stdoutText(out),
+    `profile updated for default\ncertificate valid until: ${X509_DATE}\n`,
+  );
+  assert.equal(stderrText(err), 'invalid name: BAD!\n1 of 2 profiles failed\n');
+});

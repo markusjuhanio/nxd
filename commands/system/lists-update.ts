@@ -29,17 +29,16 @@ export const main = async (
     if (rows.length === 0) {
       throw new NxdError('failed', 'no lists configured');
     }
-    let ok = 0;
-    for (const r of rows) {
-      if (r.error === null) {
-        ok++;
-        io.stdout.write(`ok ${r.names} ${r.url}\n`);
-      } else {
-        io.stdout.write(`fail ${r.error} ${r.url}\n`);
-      }
+    const okCount = rows.filter((row) => row.error === null).length;
+    for (const row of rows) {
+      const line =
+        row.error === null
+          ? `ok ${row.names} ${row.url}`
+          : `fail ${row.error} ${row.url}`;
+      io.stdout.write(`${line}\n`);
     }
 
-    io.stdout.write(`lists: ${ok}/${rows.length} ok\n`);
+    io.stdout.write(`lists: ${okCount}/${rows.length} ok\n`);
     if (bundle !== null) {
       io.stdout.write(`${blocklistSummary(bundle)}\n`);
       io.stdout.write(
@@ -47,10 +46,10 @@ export const main = async (
       );
     }
 
-    if (ok !== rows.length) {
+    if (okCount !== rows.length) {
       throw new NxdError(
         'failed',
-        `${rows.length - ok} of ${rows.length} lists failed`,
+        `${rows.length - okCount} of ${rows.length} lists failed`,
       );
     }
     return 0;
