@@ -1,20 +1,8 @@
-## [2026-12-12 14:35] [nxd] [main] boring-code cleanup 13-6 — server/dnsdist/dnsdist.conf
-- Base commit: `bf05dc4`
+## [2026-12-12 14:40] [nxd] [main] boring-code cleanup 13-6 — server/dnsdist/dnsdist.conf
+- Base commit: `bf05dc4` → `269decf`
 - Plan artifact: `boring-code-task-6-dnsdist.md` (Plan rounds: 2)
-- Status: completed (uncommitted; review rounds: 1, no findings)
+- Status: Done (review rounds: 1, no findings; deployed `269decf` on `mini`, 6/6 owner steps passed)
 - Checks: `tsc --noEmit` (0 errors), `eslint .` (0 errors), `npm test` (813/813 passing)
-
-## [2026-12-12 14:13] [nxd] [main] boring-code cleanup 13-5 — core/ part 2 (domains, checks and system)
-- Base commit: `ee04617`
-- Plan artifact: `boring-code-task-5-core-part2.md` (Plan rounds: 2)
-- Status: completed (uncommitted; review rounds: 2, no findings)
-- Checks: `tsc --noEmit` (0 errors), `eslint .` (0 errors), `prettier --check core/ tests/` (0 issues), `npm test` (813/813 passing)
-
-## [2026-12-12 13:30] [nxd] [main] boring-code cleanup 13-4 — core/ part 1 (data and runtime foundations)
-- Base commit: `6e3e042`
-- Plan artifact: `boring-code-task-4-core-part1.md` (Plan rounds: 2)
-- Status: completed (uncommitted; review rounds: 2, no findings)
-- Checks: `tsc --noEmit` (0 errors), `eslint .` (0 errors), `prettier --check core/ tests/` (0 issues), `npm test` (810/810 passing)
 
 ## [2026-12-12 10:09] [nxd] [main] boring-code cleanup 13-3 — server/ deploy engine
 
