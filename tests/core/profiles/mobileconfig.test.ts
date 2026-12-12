@@ -9,6 +9,7 @@ import {
   buildProfileIdentifier,
   formatProfileTitle,
   readOrCreateProfileUuids,
+  readRequiredDomain,
   renderMobileconfig,
 } from '../../../core/profiles/mobileconfig.ts';
 import { makeCtx } from '../../helpers.ts';
@@ -146,4 +147,21 @@ void test('readOrCreateProfileUuids regenerates a malformed state file', () => {
     assert.match(v2, UUID_RE);
     assert.equal(readFileSync(state, 'utf8'), `${v1}\n${v2}\n`);
   }
+});
+
+void test('readRequiredDomain returns DOMAIN or throws on missing/empty', () => {
+  const { ctx } = makeCtx({ configEnv: 'DOMAIN=dns.example.com\n' });
+  assert.equal(readRequiredDomain(ctx), 'dns.example.com');
+
+  const { ctx: emptyCtx } = makeCtx({ configEnv: 'ROOT_DOMAIN=example.org\n' });
+  assert.throws(
+    () => readRequiredDomain(emptyCtx),
+    /DOMAIN missing in config\.env/,
+  );
+
+  const { ctx: missingCtx } = makeCtx({});
+  assert.throws(
+    () => readRequiredDomain(missingCtx),
+    /DOMAIN missing in config\.env/,
+  );
 });

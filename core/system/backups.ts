@@ -179,22 +179,22 @@ export const collectBackupState = async (
   };
   // unbound: first stdout line, but its stderr lands in the file
   // unfiltered
-  const readUnboundVersionOutput = async (): Promise<string> => {
-    const result = await run([programPaths.unbound, '-V'], {
-      allowFail: true,
-      runner: context.dependencies.runner,
-      stderr: 'capture',
-    });
-    return firstLineWithNewline(result.stdout) + result.stderr;
-  };
-
-  const versions =
+  const prefixVersions =
     (await readVersionOutput([programPaths.uname, '-a'])) +
     (await readVersionOutput([programPaths.caddy, 'version'])) +
     firstLineWithNewline(
       await readVersionOutput([programPaths.dnsdist, '--version']),
-    ) +
-    (await readUnboundVersionOutput());
+    );
+  const unboundResult = await run([programPaths.unbound, '-V'], {
+    allowFail: true,
+    runner: context.dependencies.runner,
+    stderr: 'capture',
+  });
+
+  const versions =
+    prefixVersions +
+    firstLineWithNewline(unboundResult.stdout) +
+    unboundResult.stderr;
   writeFileSync(join(stateDir, 'versions.txt'), versions);
 };
 
@@ -258,25 +258,22 @@ export const runBackup = async (
   const workDirectory = mkdtempSync(join(tmpdir(), 'backup-'));
 
   // the unmount is unconditional: a disk that was already mounted
-  // before the run is unmounted too
+  // before the run is unmounted too. a failing umount becomes the
+  // run's failure (exit 1); trapSignals still swallows it on the
+  // signal path where 128+n must win.
   let hasUnmounted = false;
-  const unmountBackupDisk = async () => {
-    if (hasUnmounted) {
-      return;
-    }
-    hasUnmounted = true;
-    // a failing umount becomes the run's failure (exit 1);
-    // trapSignals still swallows it on the signal path where 128+n
-    // must win
-    await run([programPaths.umount, mountDirectory], {
-      runner: context.dependencies.runner,
-    });
-  };
   const cleanup = async () => {
     // the workdir goes even when umount fails — it holds state/* +
     // files.tgz (host keys, .ssh); umount's error still propagates
+    if (hasUnmounted) {
+      rmSync(workDirectory, { force: true, recursive: true });
+      return;
+    }
+    hasUnmounted = true;
     try {
-      await unmountBackupDisk();
+      await run([programPaths.umount, mountDirectory], {
+        runner: context.dependencies.runner,
+      });
     } finally {
       rmSync(workDirectory, { force: true, recursive: true });
     }

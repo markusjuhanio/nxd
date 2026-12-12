@@ -14,14 +14,6 @@ import {
   insertPartnerRow,
 } from '../store/tables/partners.ts';
 
-// the display name is free text: non-empty, at most 200 characters,
-// no control characters.
-const isValidPartnerName = (name: string): boolean => {
-  return (
-    name !== '' && name.length <= 200 && !CONTROL_CHARACTERS_PATTERN.test(name)
-  );
-};
-
 export interface AddPartnerResult {
   id: string;
 }
@@ -40,7 +32,11 @@ export const addPartner = async (
   if (id === 'direct') {
     throw new NxdError('invalid', '"direct" is reserved');
   }
-  if (!isValidPartnerName(name)) {
+  if (
+    name === '' ||
+    name.length > 200 ||
+    CONTROL_CHARACTERS_PATTERN.test(name)
+  ) {
     throw new NxdError(
       'invalid',
       'name must be 1-200 characters without control characters',

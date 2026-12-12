@@ -10,6 +10,7 @@ import {
   splitOutputLines,
 } from '../pure/format.ts';
 import { programPaths } from '../runtime/bin.ts';
+import { errorText } from '../runtime/errors.ts';
 import { pipe } from '../runtime/exec-pipe.ts';
 import { ExecError, run } from '../runtime/exec.ts';
 import { forceRemoveFile, isFile, readIfExists } from '../runtime/fsx.ts';
@@ -162,114 +163,109 @@ export const runFileCheck = async (
     kind: 'ok',
     text: '',
   };
-  try {
-    await writeFileCheckResult(context, options, result);
-  } catch (error) {
-    result.crash = error instanceof Error ? error.message : String(error);
-  }
-  return result;
-};
 
-const writeFileCheckResult = async (
-  context: ServerContext,
-  options: { accept: boolean },
-  result: FileCheckResult,
-): Promise<void> => {
   const dir = context.adminAuditDir;
-  // failures print stderr noise and the run continues — a mkdir
-  // failure falls into the baseline check, a dead snapshot leaves
-  // files.now truncated so every baseline entry diffs as "removed".
-  // the check/details callers get the same degraded output.
-  const appendDiagnostic = (error: unknown): void => {
-    result.diagnostics += `${error instanceof Error ? error.message : String(error)}\n`;
-  };
-
-  try {
-    mkdirSync(dir, { recursive: true });
-  } catch (error) {
-    appendDiagnostic(error);
-  }
-
   const baselinePath = join(dir, 'files.base');
   const currentPath = join(dir, 'files.now');
   const reportedPath = join(dir, 'files.reported');
   const logPath = join(dir, 'files.log');
   const nowMilliseconds = context.dependencies.nowMilliseconds ?? Date.now();
 
-  if (options.accept) {
-    const snapshot = await createFileSnapshot(context);
-    result.diagnostics += snapshot.diagnostics;
-    writeFileSync(baselinePath, snapshot.text);
-    forceRemoveFile(reportedPath);
-    // newline count of the snapshot text
-    const entryCount = (snapshot.text.match(/\n/g) ?? []).length;
-    result.text = `baseline saved: ${entryCount} entries\n`;
-    result.kind = 'accept';
-    return;
-  }
-
-  if (!isFile(baselinePath)) {
-    result.text = 'no baseline yet. run: file-check accept\n';
-    result.kind = 'no-baseline';
-    return;
-  }
-
-  let snapshotText = '';
   try {
-    const snapshot = await createFileSnapshot(context);
-    result.diagnostics += snapshot.diagnostics;
-    snapshotText = snapshot.text;
-  } catch (error) {
+    // failures print stderr noise and the run continues — a mkdir
+    // failure falls into the baseline check, a dead snapshot leaves
+    // files.now truncated so every baseline entry diffs as "removed".
+    // the check/details callers get the same degraded output.
+    try {
+      mkdirSync(dir, { recursive: true });
+    } catch (error) {
+      result.diagnostics += `${errorText(error)}\n`;
+    }
+
+    if (options.accept) {
+      const snapshot = await createFileSnapshot(context);
+      result.diagnostics += snapshot.diagnostics;
+      writeFileSync(baselinePath, snapshot.text);
+      forceRemoveFile(reportedPath);
+      const entryCount = (snapshot.text.match(/\n/g) ?? []).length;
+      result.text = `baseline saved: ${entryCount} entries\n`;
+      result.kind = 'accept';
+      return result;
+    }
+
+    if (!isFile(baselinePath)) {
+      result.text = 'no baseline yet. run: file-check accept\n';
+      result.kind = 'no-baseline';
+      return result;
+    }
+
+    let snapshotText = '';
+    let snapshotError: unknown = null;
+    try {
+      const snapshot = await createFileSnapshot(context);
+      result.diagnostics += snapshot.diagnostics;
+      snapshotText = snapshot.text;
+    } catch (error) {
+      snapshotError = error;
+    }
     // a dead find stays silent — its stderr never surfaces; failures
     // in the other pipe stages keep their stderr noise
-    if (!(error instanceof ExecError) || error.argv[0] !== programPaths.find) {
-      appendDiagnostic(error);
+    if (
+      snapshotError !== null &&
+      (!(snapshotError instanceof ExecError) ||
+        snapshotError.argv[0] !== programPaths.find)
+    ) {
+      result.diagnostics += `${errorText(snapshotError)}\n`;
     }
-  }
 
-  let nowWriteFailed = false;
-  try {
-    writeFileSync(currentPath, snapshotText);
+    let nowWriteFailed = false;
+    try {
+      writeFileSync(currentPath, snapshotText);
+    } catch (error) {
+      nowWriteFailed = true;
+      result.diagnostics += `${errorText(error)}\n`;
+    }
+
+    // a failed files.now write that leaves no file behind reads as an
+    // empty diff → Files · OK. that only when the file is truly absent (a
+    // non-regular files.now reads as empty → all-removed; a stale regular
+    // file diffs with its old content).
+    const changes =
+      nowWriteFailed && !existsSync(currentPath)
+        ? []
+        : diffFileSnapshots(
+            readIfExists(baselinePath) ?? '',
+            readIfExists(currentPath) ?? '',
+          );
+
+    if (changes.length === 0) {
+      forceRemoveFile(reportedPath);
+      result.text = 'Files · OK\n';
+      return result;
+    }
+
+    result.changes = changes;
+    result.kind = 'changed';
+    result.text = `Files · ${changes.length} changed\n${changes.map((line) => `  ${line}`).join('\n')}\n`;
+
+    // the change-set hash in sha256sum's stdin form: "<hash>  -"
+    const changeSetHash = `${createHash('sha256')
+      .update(`${changes.join('\n')}\n`)
+      .digest('hex')}  -`;
+    const previousReportedHash = readIfExists(reportedPath)?.replace(
+      /\n+$/,
+      '',
+    );
+    if (previousReportedHash !== changeSetHash) {
+      const stamp = formatLocalIsoDateTime(nowMilliseconds);
+      appendFileSync(
+        logPath,
+        `${changes.map((line) => `${stamp} ${line}`).join('\n')}\n`,
+      );
+      writeFileSync(reportedPath, `${changeSetHash}\n`);
+    }
   } catch (error) {
-    nowWriteFailed = true;
-    appendDiagnostic(error);
+    result.crash = errorText(error);
   }
-
-  // a failed files.now write that leaves no file behind reads as an
-  // empty diff → Files · OK. that only when the file is truly absent (a
-  // non-regular files.now reads as empty → all-removed; a stale regular
-  // file diffs with its old content).
-  let changes: string[];
-  if (nowWriteFailed && !existsSync(currentPath)) {
-    changes = [];
-  } else {
-    changes = diffFileSnapshots(
-      readIfExists(baselinePath) ?? '',
-      readIfExists(currentPath) ?? '',
-    );
-  }
-
-  if (changes.length === 0) {
-    forceRemoveFile(reportedPath);
-    result.text = 'Files · OK\n';
-    return;
-  }
-
-  result.changes = changes;
-  result.kind = 'changed';
-  result.text = `Files · ${changes.length} changed\n${changes.map((line) => `  ${line}`).join('\n')}\n`;
-
-  // the change-set hash in sha256sum's stdin form: "<hash>  -"
-  const changeSetHash = `${createHash('sha256')
-    .update(`${changes.join('\n')}\n`)
-    .digest('hex')}  -`;
-  const previousReportedHash = readIfExists(reportedPath)?.replace(/\n+$/, '');
-  if (previousReportedHash !== changeSetHash) {
-    const stamp = formatLocalIsoDateTime(nowMilliseconds);
-    appendFileSync(
-      logPath,
-      `${changes.map((line) => `${stamp} ${line}`).join('\n')}\n`,
-    );
-    writeFileSync(reportedPath, `${changeSetHash}\n`);
-  }
+  return result;
 };

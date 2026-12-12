@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import {
+  compareStrings,
   formatFixedDecimals,
   parseLeadingNumber,
-  sortByNumberDescending,
 } from '../pure/format.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
@@ -203,10 +203,11 @@ export const parseSmartctlOutput = (
     }
     const fields = line.trim().split(/\s+/);
     // attribute rows: ID# NAME flag value worst thresh type updated when raw
-    if (fields.length >= 10 && /^\d+$/.test(fields[0])) {
-      if (!attributes.has(fields[1])) {
-        attributes.set(fields[1], fields[9]);
-      }
+    if (fields.length < 10 || !/^\d+$/.test(fields[0])) {
+      continue;
+    }
+    if (!attributes.has(fields[1])) {
+      attributes.set(fields[1], fields[9]);
     }
   }
   return { attributes, passedCount };
@@ -352,17 +353,6 @@ export const readTopOutput = async (
 // script basename is recovered for the comm column.
 const MEMORY_PROCESS_EXCLUSIONS = /^(check-|ps$|awk$|sort$|sudo$|bash$)/;
 
-const processCommandName = (comm: string, args: string): string => {
-  if (comm !== 'node') {
-    return comm;
-  }
-  const match = /(?:^|\s)(\S+\.ts)(?=\s|$)/.exec(args);
-  if (match === null) {
-    return comm;
-  }
-  return match[1].split('/').pop() ?? comm;
-};
-
 export const parseTopMemoryProcesses = (
   text: string,
   selfPids: ReadonlySet<number>,
@@ -375,7 +365,11 @@ export const parseTopMemoryProcesses = (
       continue;
     }
     const [processIdText, rawCommandName, rssText] = fields;
-    const comm = processCommandName(rawCommandName, fields.slice(3).join(' '));
+    let comm = rawCommandName;
+    if (comm === 'node') {
+      const match = /(?:^|\s)(\S+\.ts)(?=\s|$)/.exec(fields.slice(3).join(' '));
+      comm = match === null ? comm : (match[1].split('/').pop() ?? comm);
+    }
     if (
       MEMORY_PROCESS_EXCLUSIONS.test(comm) ||
       selfPids.has(Number(processIdText))
@@ -385,12 +379,11 @@ export const parseTopMemoryProcesses = (
     sums.set(comm, (sums.get(comm) ?? 0) + parseLeadingNumber(rssText));
   }
 
-  const rows = [...sums.entries()].map(([comm, sum]) => ({
-    comm,
-    line: `${sum} ${comm}`,
-    num: sum,
-  }));
-  sortByNumberDescending(rows);
+  const rows = [...sums.entries()].map(([comm, num]) => ({ comm, num }));
+  rows.sort(
+    (left, right) =>
+      right.num - left.num || compareStrings(right.comm, left.comm),
+  );
 
   return rows
     .slice(0, 2)
@@ -415,21 +408,23 @@ export const readPsOutput = async (context: ServerContext): Promise<string> => {
 export const parseDiskUsageOutput = (
   text: string,
 ): { path: string; size: number }[] => {
-  const rows: { line: string; num: number; path: string }[] = [];
+  const rows: { path: string; size: number }[] = [];
   for (const line of text.split('\n')) {
     if (line === '') {
       continue;
     }
     const fields = line.trim().split(/\s+/);
     rows.push({
-      line,
-      num: parseLeadingNumber(fields[0] ?? ''),
       path: fields.slice(1).join(' '),
+      size: parseLeadingNumber(fields[0] ?? ''),
     });
   }
 
-  sortByNumberDescending(rows);
-  return rows.slice(0, 2).map((row) => ({ path: row.path, size: row.num }));
+  rows.sort(
+    (left, right) =>
+      right.size - left.size || compareStrings(right.path, left.path),
+  );
+  return rows.slice(0, 2);
 };
 
 export const readDiskUsageOutput = async (

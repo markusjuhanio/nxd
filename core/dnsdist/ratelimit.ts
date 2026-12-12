@@ -1,8 +1,8 @@
 import type { ServerContext } from '../runtime/context.ts';
 
 import {
+  compareStrings,
   parseLeadingNumber,
-  sortByNumberDescending,
   splitOutputLines,
 } from '../pure/format.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
@@ -47,7 +47,11 @@ export const readRateLimit = (context: ServerContext): RateLimitStats => {
     return result;
   }
 
-  const sortableRows: { line: string; num: number }[] = [];
+  const sortableRows: {
+    entry: RateLimitEntry;
+    num: number;
+    sortKey: string;
+  }[] = [];
   for (const { key, value } of parseRateLimitEntries(text)) {
     // the sums use the parsed key and value directly.
     if (key === 'ip') {
@@ -55,18 +59,24 @@ export const readRateLimit = (context: ServerContext): RateLimitStats => {
     } else {
       result.user += parseLeadingNumber(value);
     }
+
+    const trimmedKey = key.trim();
+    const trimmedValue = value.trim();
+    const entry: RateLimitEntry =
+      trimmedValue === ''
+        ? { key: '', value: trimmedKey }
+        : { key: trimmedKey, value: trimmedValue };
     sortableRows.push({
-      line: `${value} ${key}`,
-      num: parseLeadingNumber(`${value} ${key}`),
+      entry,
+      num: parseLeadingNumber(entry.value),
+      sortKey: `${value} ${key}`,
     });
   }
 
-  // sort the "value key" lines by number, descending.
-  sortByNumberDescending(sortableRows);
-
-  result.entries = sortableRows.map((sortableRow) => {
-    const fields: (string | undefined)[] = sortableRow.line.trim().split(/\s+/);
-    return { key: fields[1] ?? '', value: fields[0] ?? '' };
-  });
+  sortableRows.sort(
+    (left, right) =>
+      right.num - left.num || compareStrings(right.sortKey, left.sortKey),
+  );
+  result.entries = sortableRows.map((sortableRow) => sortableRow.entry);
   return result;
 };

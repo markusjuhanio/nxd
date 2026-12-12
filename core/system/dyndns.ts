@@ -24,17 +24,18 @@ export interface DynamicDnsFetch {
 // HTTP status), 'timeout' the 20 s abort fired, else the system error
 // code (ENOTFOUND, ECONNREFUSED, …) or 'error'.
 const classifyFetchError = (error: unknown): string => {
-  if (typeof error === 'object' && error !== null) {
-    const errorObject = error as {
-      cause?: { code?: unknown };
-      name?: unknown;
-    };
-    if (errorObject.name === 'TimeoutError') {
-      return 'timeout';
-    }
-    if (typeof errorObject.cause?.code === 'string') {
-      return errorObject.cause.code;
-    }
+  if (typeof error !== 'object' || error === null) {
+    return 'error';
+  }
+  const errorObject = error as {
+    cause?: { code?: unknown };
+    name?: unknown;
+  };
+  if (errorObject.name === 'TimeoutError') {
+    return 'timeout';
+  }
+  if (typeof errorObject.cause?.code === 'string') {
+    return errorObject.cause.code;
   }
   return 'error';
 };
@@ -43,18 +44,22 @@ const classifyFetchError = (error: unknown): string => {
 // route or the probe fails — the caller passes it to ping as an
 // empty argument.
 const readDefaultGateway = async (context: ServerContext): Promise<string> => {
+  let stdout: string;
   try {
-    const result = await run([programPaths.ip, 'route'], {
-      allowFail: true,
-      runner: context.dependencies.runner,
-    });
-    for (const line of result.stdout.split('\n')) {
-      if (line.startsWith('default')) {
-        return line.trim().split(/\s+/)[2] ?? '';
-      }
-    }
+    stdout = (
+      await run([programPaths.ip, 'route'], {
+        allowFail: true,
+        runner: context.dependencies.runner,
+      })
+    ).stdout;
   } catch {
-    // spawn failure → ''
+    return '';
+  }
+
+  for (const line of stdout.split('\n')) {
+    if (line.startsWith('default')) {
+      return line.trim().split(/\s+/)[2] ?? '';
+    }
   }
   return '';
 };
@@ -165,32 +170,6 @@ export const updateDynHost = async (
       await writeJournalEntry(context, formatResultLine(result));
     }
   }
-  if (failed.length > 0) {
-    const gateway = await readDefaultGateway(context);
-    const router = await runSilentProbe(context, [
-      programPaths.ping,
-      '-c1',
-      '-W3',
-      gateway,
-    ]);
-    const internet = await runSilentProbe(context, [
-      programPaths.ping,
-      '-c1',
-      '-W3',
-      '1.1.1.1',
-    ]);
-    const dns = await runSilentProbe(context, [
-      programPaths.getent,
-      'hosts',
-      'www.ovh.com',
-    ]);
-    for (const result of failed) {
-      await writeJournalEntry(
-        context,
-        `${formatResultLine(result)} · fetch ${result.tag} · router ${router} · internet ${internet} · dns ${dns}`,
-      );
-    }
-  }
 
   // good/nochg on both targets succeeds (the command prints the ok
   // line on a tty; cron has none and stays silent); any failure exits
@@ -198,6 +177,32 @@ export const updateDynHost = async (
   if (failed.length === 0) {
     return results.map(formatResultLine).join(' · ');
   }
+
+  const gateway = await readDefaultGateway(context);
+  const router = await runSilentProbe(context, [
+    programPaths.ping,
+    '-c1',
+    '-W3',
+    gateway,
+  ]);
+  const internet = await runSilentProbe(context, [
+    programPaths.ping,
+    '-c1',
+    '-W3',
+    '1.1.1.1',
+  ]);
+  const dns = await runSilentProbe(context, [
+    programPaths.getent,
+    'hosts',
+    'www.ovh.com',
+  ]);
+  for (const result of failed) {
+    await writeJournalEntry(
+      context,
+      `${formatResultLine(result)} · fetch ${result.tag} · router ${router} · internet ${internet} · dns ${dns}`,
+    );
+  }
+
   throw new NxdError(
     'failed',
     `ovh dynhost failed: ${failed.map(formatResultLine).join(' · ')}`,

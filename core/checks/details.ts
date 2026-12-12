@@ -17,6 +17,7 @@ import {
   formatFixedDecimals,
   parseLeadingNumber,
 } from '../pure/format.ts';
+import { parseCaddyLogEntry, readCaddyLogLinesSince } from '../system/caddy.ts';
 import { runFileCheck } from './files.ts';
 import { createIpTagger } from './iptag.ts';
 import { readListSourcesStatus } from './lists.ts';
@@ -42,11 +43,7 @@ import {
   filterBlockedDotLines,
   filterDroppedFirewallLines,
 } from './ports.ts';
-import {
-  collectCaddyLogEntries,
-  countOpenDotSockets,
-  readWireGuardPeerCounts,
-} from './probes.ts';
+import { countOpenDotSockets, readWireGuardPeerCounts } from './probes.ts';
 import { readCheckWindow } from './since.ts';
 import { readBackupStatus } from './status.ts';
 
@@ -119,7 +116,9 @@ export const getDetails = async (
 
   // the log window — every access-log line is web traffic (DoH does
   // not log here)
-  const webEntries = collectCaddyLogEntries(context, start.startSeconds);
+  const webEntries = readCaddyLogLinesSince(context, start.startSeconds).map(
+    parseCaddyLogEntry,
+  );
 
   const addTagsToCountRows = async (rows: CountRow[]): Promise<IpRow[]> => {
     const taggedRows: IpRow[] = [];
@@ -174,16 +173,14 @@ export const getDetails = async (
   // security: limits, drops, files
   const rateLimitStats = readRateLimit(context);
 
-  const droppedGroups = countAndSortValues(
-    filterDroppedFirewallLines(kernel).map((line) =>
-      line
-        .trim()
-        .split(/\s+/)
-        .filter((field) => /^(SRC|PROTO|DPT)=/.test(field))
-        .map((field) => field.replace(/^[A-Z]+=/, ''))
-        .join(' '),
-    ),
-  ).slice(0, 3);
+  const droppedTuples: string[] = [];
+  for (const line of filterDroppedFirewallLines(kernel)) {
+    const matches = line.match(/(?:^|\s)(?:SRC|PROTO|DPT)=\S*/g) ?? [];
+    droppedTuples.push(
+      matches.map((token) => token.trim().replace(/^[A-Z]+=/, '')).join(' '),
+    );
+  }
+  const droppedGroups = countAndSortValues(droppedTuples).slice(0, 3);
   const files = await runFileCheck(context, { accept: false });
 
   // upkeep rows
@@ -211,32 +208,26 @@ export const getDetails = async (
   const smartctlStatus = parseSmartctlOutput(smartctlOutput);
   // the smartctl fields stay raw strings: missing values default at
   // use time and numeric fields coerce there
-  const ssd =
-    smartctlOutput === ''
-      ? null
-      : {
-          badBlockCount:
-            smartctlStatus.attributes.get('Initial_Bad_Block_Count') ?? '0',
-          erases: smartctlStatus.attributes.get('Total_Erase_Count'),
-          failureCount:
-            (smartctlStatus.attributes.has('Program_Fail_Cnt_Total')
-              ? parseLeadingNumber(
-                  smartctlStatus.attributes.get('Program_Fail_Cnt_Total') ?? '',
-                )
-              : 0) +
-            (smartctlStatus.attributes.has('Erase_Fail_Count_Total')
-              ? parseLeadingNumber(
-                  smartctlStatus.attributes.get('Erase_Fail_Count_Total') ?? '',
-                )
-              : 0),
-          hostWrites32MiB: smartctlStatus.attributes.get('Host_Writes_32MiB'),
-          life: smartctlStatus.attributes.get('Remaining_Lifetime_Perc'),
-          reallocatedEventCount:
-            smartctlStatus.attributes.get('Reallocated_Event_Count') ?? '0',
-          temperatureCelsius: smartctlStatus.attributes.get(
-            'Temperature_Celsius',
-          ),
-        };
+  let ssd: DetailsData['ssd'] = null;
+  if (smartctlOutput !== '') {
+    ssd = {
+      badBlockCount:
+        smartctlStatus.attributes.get('Initial_Bad_Block_Count') ?? '0',
+      erases: smartctlStatus.attributes.get('Total_Erase_Count'),
+      failureCount:
+        parseLeadingNumber(
+          smartctlStatus.attributes.get('Program_Fail_Cnt_Total') ?? '',
+        ) +
+        parseLeadingNumber(
+          smartctlStatus.attributes.get('Erase_Fail_Count_Total') ?? '',
+        ),
+      hostWrites32MiB: smartctlStatus.attributes.get('Host_Writes_32MiB'),
+      life: smartctlStatus.attributes.get('Remaining_Lifetime_Perc'),
+      reallocatedEventCount:
+        smartctlStatus.attributes.get('Reallocated_Event_Count') ?? '0',
+      temperatureCelsius: smartctlStatus.attributes.get('Temperature_Celsius'),
+    };
+  }
   const diskUsageRows = parseDiskUsageOutput(
     await readDiskUsageOutput(context),
   );

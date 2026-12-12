@@ -24,6 +24,7 @@ import { programPaths } from '../runtime/bin.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { modificationTimeSeconds, readIfExists } from '../runtime/fsx.ts';
+import { parseCaddyLogEntry, readCaddyLogLinesSince } from '../system/caddy.ts';
 import { readJobStates } from '../system/jobs.ts';
 import {
   readUpdateCheckStatus,
@@ -56,7 +57,6 @@ import {
   filterDroppedFirewallLines,
 } from './ports.ts';
 import {
-  collectCaddyLogEntries,
   countOpenDotSockets,
   findUnexpectedListeningPorts,
   probeDohStatusCode,
@@ -133,6 +133,46 @@ export interface CheckData {
   vpn: { active: number; peers: number };
   warn: string[]; // push order, exactly as check-all built it
 }
+
+// dnsdist's maintenance() dumps getServers() as name=up|down lines.
+// a missing or empty file, or any unrecognized line, reads as null.
+const parseUpstreamStatus = (text: string | null): CheckData['upstream'] => {
+  if (text === null) {
+    return null;
+  }
+
+  const upstreamStates = new Map<string, string>();
+  for (const line of text.split('\n')) {
+    const trimmedLine = line.trim();
+    if (trimmedLine === '') {
+      continue;
+    }
+    const match = /^([a-z0-9-]+)=(up|down)$/.exec(trimmedLine);
+    if (match === null || (match[1] !== 'unbound' && match[1] !== 'dns4eu')) {
+      return null;
+    }
+    upstreamStates.set(match[1], match[2]);
+  }
+
+  const unboundState = upstreamStates.get('unbound');
+  if (unboundState === undefined) {
+    return null;
+  }
+
+  const dns4euState = upstreamStates.get('dns4eu');
+  let active: 'fallback' | 'none' | 'unbound';
+  if (unboundState === 'up') {
+    active = 'unbound';
+  } else if (dns4euState === 'down') {
+    active = 'none';
+  } else {
+    active = 'fallback';
+  }
+
+  const fallback: 'down' | 'unknown' | 'up' =
+    dns4euState === 'up' || dns4euState === 'down' ? dns4euState : 'unknown';
+  return { active, fallback };
+};
 
 export const getCheck = async (context: ServerContext): Promise<CheckData> => {
   const domain =
@@ -411,7 +451,9 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
 
   // the caddy log window — every line is web traffic (DoH does not
   // log here)
-  const entries = collectCaddyLogEntries(context, start.startSeconds);
+  const entries = readCaddyLogLinesSince(context, start.startSeconds).map(
+    parseCaddyLogEntry,
+  );
   const otherIps = new Set(
     entries
       .map((entry) => entry.remoteIp)
@@ -485,51 +527,9 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
     warnings.push('jobs');
   }
 
-  // the Resolver row's data: dnsdist's maintenance() dumps
-  // getServers() as name=up|down lines. a missing or empty file, or
-  // any unrecognized line, reads as null (the row shows 'unknown', no
-  // warn). unbound down means traffic sits on the fallback path, and
-  // dns4eu down means failover would fail — both warn.
-  const upstreamLines = readIfExists(context.dnsdistUpstream);
-  const upstreamStates = new Map<string, string>();
-  let upstreamUsable = upstreamLines !== null;
-
-  if (upstreamLines !== null) {
-    for (const line of upstreamLines.split('\n')) {
-      const trimmedLine = line.trim();
-      if (trimmedLine === '') {
-        continue;
-      }
-      const match = /^([a-z0-9-]+)=(up|down)$/.exec(trimmedLine);
-      if (match === null || (match[1] !== 'unbound' && match[1] !== 'dns4eu')) {
-        upstreamUsable = false;
-        break;
-      }
-      upstreamStates.set(match[1], match[2]);
-    }
-    upstreamUsable = upstreamUsable && upstreamStates.size > 0;
-  }
-
-  const unboundState = upstreamStates.get('unbound');
-  const dns4euState = upstreamStates.get('dns4eu');
-  let upstream: CheckData['upstream'] = null;
-  if (upstreamUsable && unboundState !== undefined) {
-    let active: 'unbound' | 'fallback' | 'none';
-    if (unboundState === 'up') {
-      active = 'unbound';
-    } else if (dns4euState === 'down') {
-      active = 'none';
-    } else {
-      active = 'fallback';
-    }
-    let fallback: 'up' | 'down' | 'unknown';
-    if (dns4euState === 'up' || dns4euState === 'down') {
-      fallback = dns4euState;
-    } else {
-      fallback = 'unknown';
-    }
-    upstream = { active, fallback };
-  }
+  // the Resolver row's data: unbound down means traffic sits on the
+  // fallback path, and dns4eu down means failover would fail — both warn.
+  const upstream = parseUpstreamStatus(readIfExists(context.dnsdistUpstream));
   if (upstream !== null) {
     if (upstream.active !== 'unbound') {
       warnings.push('fallback');

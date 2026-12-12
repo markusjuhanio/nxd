@@ -253,3 +253,23 @@ void test('rotates: kinds and returned certificateEndDate', async () => {
   const r2 = await rotateDownloadPath(ctx, 'a1x', 'liisa', 'kids');
   assert.equal(r2.certificateEndDate, X509_DATE);
 });
+
+void test('addProfile and rotateSni fail early on missing DOMAIN without mutating SQLite', async () => {
+  const { ctx } = fixtureCtx({
+    configEnv: 'ROOT_DOMAIN=example.org\n',
+    rows: { profiles: LIFE_PROFILES },
+  });
+  lifeCtx(ctx);
+  const before = readProfiles(ctx);
+
+  assert.deepEqual(await kind(() => addProfile(ctx, 'a1x', 'liisa', 'extra')), {
+    kind: 'failed',
+    message: 'DOMAIN missing in config.env',
+  });
+  assert.deepEqual(await kind(() => rotateSni(ctx, 'a1x', 'liisa', 'kids')), {
+    kind: 'failed',
+    message: 'DOMAIN missing in config.env',
+  });
+
+  assert.deepEqual(readProfiles(ctx), before);
+});

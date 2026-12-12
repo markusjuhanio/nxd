@@ -397,3 +397,22 @@ void test('readCaddyLogLinesSince gz-then-live order and ts filter', () => {
     '{"ts":600,"request":{"remote_ip":"192.0.2.4","uri":"/newlive"}}',
   ]);
 });
+
+void test('readCaddyLogLinesSince skips corrupt .log.gz files', () => {
+  const { ctx } = makeCtx({}, NOW);
+  mkdirSync(ctx.caddyLogDir, { recursive: true });
+  writeFileSync(join(ctx.caddyLogDir, 'access-2026-01.log.gz'), 'not-gzip');
+  writeFileSync(
+    join(ctx.caddyLogDir, 'access-2026-02.log.gz'),
+    gzipSync('{"ts":500,"request":{"remote_ip":"192.0.2.2","uri":"/ok"}}\n'),
+  );
+  writeFileSync(
+    join(ctx.caddyLogDir, 'access.log'),
+    '{"ts":600,"request":{"remote_ip":"192.0.2.4","uri":"/live"}}\n',
+  );
+  const lines = readCaddyLogLinesSince(ctx, 400);
+  assert.deepEqual(lines, [
+    '{"ts":500,"request":{"remote_ip":"192.0.2.2","uri":"/ok"}}',
+    '{"ts":600,"request":{"remote_ip":"192.0.2.4","uri":"/live"}}',
+  ]);
+});

@@ -18,31 +18,32 @@ import { listProfileRows } from '../store/tables/users.ts';
 const INHERIT_ALLOW_PROFILES = new Set(['ads', 'default']);
 
 const ruleApplies = (profile: ProfileRow, rule: OwnDomainRow): boolean => {
-  switch (rule.level) {
-    case 'account':
-      if (rule.acct !== profile.acct) {
-        return false;
-      }
-      break;
-    case 'user':
-      if (rule.acct !== profile.acct || rule.user !== profile.user) {
-        return false;
-      }
-      break;
-    case 'profile':
-      return (
-        rule.acct === profile.acct &&
-        rule.user === profile.user &&
-        rule.profile === profile.profile
-      );
-    default:
-      // a level the code does not know (a stale row) never applies.
-      return false;
+  if (rule.level === 'profile') {
+    return (
+      rule.acct === profile.acct &&
+      rule.user === profile.user &&
+      rule.profile === profile.profile
+    );
   }
 
   // at the account and user level, denies hit every profile of the
   // target while allows hit only default and ads.
-  return rule.action === 'deny' || INHERIT_ALLOW_PROFILES.has(profile.profile);
+  const canInherit =
+    rule.action === 'deny' || INHERIT_ALLOW_PROFILES.has(profile.profile);
+  if (!canInherit) {
+    return false;
+  }
+
+  const level: string = rule.level;
+  if (level === 'account') {
+    return rule.acct === profile.acct;
+  }
+  if (level === 'user') {
+    return rule.acct === profile.acct && rule.user === profile.user;
+  }
+
+  // a level the code does not know (a stale row) never applies.
+  return false;
 };
 
 const mergeOwnRules = (

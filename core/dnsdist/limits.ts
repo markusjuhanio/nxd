@@ -55,25 +55,6 @@ export const formatLimitTargetKey = (target: LimitTarget): string => {
   }
 };
 
-// build the limits table's (scope, acct, user) tuple. the store row keeps
-// the `acct` column name even though the public target field is `account`.
-const buildLimitTargetRow = (
-  target: LimitTarget,
-): {
-  acct: string;
-  scope: 'account' | 'ip' | 'user';
-  user: string;
-} => {
-  switch (target.kind) {
-    case 'ip':
-      return { acct: '', scope: 'ip', user: '' };
-    case 'account':
-      return { acct: target.account, scope: 'account', user: '' };
-    case 'user':
-      return { acct: target.account, scope: 'user', user: target.user };
-  }
-};
-
 // write path: check that account and user targets exist, set or delete the
 // store row, republish the bundle, and restart dnsdist only for `_ip`.
 // throws NxdError for the reported failures and lets ExecError propagate —
@@ -86,7 +67,11 @@ export const applyRateLimit = async (
 ): Promise<void> => {
   const parsedQps = parseInt64(qpsText);
   const targetKey = formatLimitTargetKey(target);
-  const limitRow = buildLimitTargetRow(target);
+  const limitRow = {
+    acct: target.kind === 'ip' ? '' : target.account,
+    scope: target.kind,
+    user: target.kind === 'user' ? target.user : '',
+  };
 
   // existence check only for positive limits on real targets, never `_ip`:
   // the account and the user pair both look the id up in the store. a
@@ -94,12 +79,11 @@ export const applyRateLimit = async (
   // any write.
   if (parsedQps !== null && parsedQps > 0n && target.kind !== 'ip') {
     const targetExists =
-      readStore(context.dataDb, (database) => {
-        if (target.kind === 'account') {
-          return getAccountRow(database, target.account) !== null;
-        }
-        return getUserRow(database, target.account, target.user) !== null;
-      }) ?? false;
+      readStore(context.dataDb, (database) =>
+        target.kind === 'account'
+          ? getAccountRow(database, target.account) !== null
+          : getUserRow(database, target.account, target.user) !== null,
+      ) ?? false;
     if (!targetExists) {
       throw new NxdError(
         'not-found',

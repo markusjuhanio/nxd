@@ -22,49 +22,52 @@ export const readListSourcesStatus = (
   context: ServerContext,
   nowSeconds: number,
 ): ListSourcesStatus | null => {
-  return readStore(context.dataDb, (database) => {
-    const rows = listListSourceRows(database);
-    let oldestFetchAgeSeconds: number | null = null;
-    let badRowCount = 0;
-    let failed = 0;
-    let stale = 0;
-    for (const sourceRow of rows) {
-      const hasFailure = sourceRow.lastError !== '';
-      const lastFetchSeconds = Number(sourceRow.lastOk);
-      const hasSuccessfulFetch =
-        Number.isFinite(lastFetchSeconds) && lastFetchSeconds > 0;
-      const isStale =
-        !hasSuccessfulFetch || nowSeconds - lastFetchSeconds > STALE_SECONDS;
-      if (hasFailure) {
-        failed++;
-      }
-      if (isStale) {
-        stale++;
-      }
-      if (hasFailure || isStale) {
-        badRowCount++;
-      }
-      if (
-        hasSuccessfulFetch &&
-        (oldestFetchAgeSeconds === null ||
-          nowSeconds - lastFetchSeconds > oldestFetchAgeSeconds)
-      ) {
-        oldestFetchAgeSeconds = nowSeconds - lastFetchSeconds;
-      }
-    }
+  const rows = readStore(context.dataDb, listListSourceRows);
+  if (rows === null) {
+    return null;
+  }
 
-    return {
-      ageSec: oldestFetchAgeSeconds,
-      bad: badRowCount,
-      // the live bundle's unique names — what dnsdist enforces, not
-      // the lists' summed entries; null when the cdb is not there
-      domains: readCdbRecordCount(
-        join(context.bundleDir, 'current', 'blocklist.cdb'),
-      ),
-      failed,
-      ok: rows.length - badRowCount,
-      stale,
-      total: rows.length,
-    };
-  });
+  let oldestFetchAgeSeconds: number | null = null;
+  let badRowCount = 0;
+  let failed = 0;
+  let stale = 0;
+
+  for (const sourceRow of rows) {
+    const hasFailure = sourceRow.lastError !== '';
+    const lastFetchSeconds = Number(sourceRow.lastOk);
+    const hasSuccessfulFetch =
+      Number.isFinite(lastFetchSeconds) && lastFetchSeconds > 0;
+    const isStale =
+      !hasSuccessfulFetch || nowSeconds - lastFetchSeconds > STALE_SECONDS;
+    if (hasFailure) {
+      failed++;
+    }
+    if (isStale) {
+      stale++;
+    }
+    if (hasFailure || isStale) {
+      badRowCount++;
+    }
+    if (
+      hasSuccessfulFetch &&
+      (oldestFetchAgeSeconds === null ||
+        nowSeconds - lastFetchSeconds > oldestFetchAgeSeconds)
+    ) {
+      oldestFetchAgeSeconds = nowSeconds - lastFetchSeconds;
+    }
+  }
+
+  return {
+    ageSec: oldestFetchAgeSeconds,
+    bad: badRowCount,
+    // the live bundle's unique names — what dnsdist enforces, not
+    // the lists' summed entries; null when the cdb is not there
+    domains: readCdbRecordCount(
+      join(context.bundleDir, 'current', 'blocklist.cdb'),
+    ),
+    failed,
+    ok: rows.length - badRowCount,
+    stale,
+    total: rows.length,
+  };
 };

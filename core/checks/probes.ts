@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
 
 import type { ServerContext } from '../runtime/context.ts';
-import type { CaddyLogEntry } from '../system/caddy.ts';
 
 import { probeDohHttpStatus } from '../dnsdist/doh.ts';
 import { buildDotQueryFrame } from '../dnsdist/dot.ts';
@@ -24,7 +23,6 @@ import {
 import { programPaths } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { modificationTimeSeconds } from '../runtime/fsx.ts';
-import { parseCaddyLogEntry, readCaddyLogLinesSince } from '../system/caddy.ts';
 
 // DoH probe
 
@@ -40,29 +38,29 @@ export interface DohStatusRequest {
   }): Promise<{ statusCode: number }>;
 }
 
-const requestDohStatusWithNode: DohStatusRequest = async (options) => {
-  return {
-    statusCode: await probeDohHttpStatus({
-      path: options.path,
-      sni: options.sni,
-      timeoutMs: options.timeoutMilliseconds,
-    }),
-  };
-};
-
 // the HTTP status code as a string; any failure is '000'.
 export const probeDohStatusCode = async (options: {
   request?: DohStatusRequest;
   sni: string; // the profile's DoT name — the DoH credential
 }): Promise<string> => {
-  const request = options.request ?? requestDohStatusWithNode;
+  const path = `${DOH_PATH}?dns=${DOH_PROBE_QUERY}`;
   try {
-    const response = await request({
-      path: `${DOH_PATH}?dns=${DOH_PROBE_QUERY}`,
-      sni: options.sni,
-      timeoutMilliseconds: 5000,
-    });
-    return String(response.statusCode);
+    if (options.request !== undefined) {
+      const response = await options.request({
+        path,
+        sni: options.sni,
+        timeoutMilliseconds: 5000,
+      });
+      return String(response.statusCode);
+    }
+
+    return String(
+      await probeDohHttpStatus({
+        path,
+        sni: options.sni,
+        timeoutMs: 5000,
+      }),
+    );
   } catch {
     return '000';
   }
@@ -80,42 +78,46 @@ const DOT_PROBE_QUERY = buildDotQueryFrame('example.com');
 export type DotWireProbe = (servername: string) => Promise<Buffer | null>;
 
 const queryDotWireWithNode: DotWireProbe = (servername) => {
-  return new Promise((resolve) => {
-    let done = false;
-    const socket = tlsConnect({
-      host: '127.0.0.1',
-      port: 853,
-      rejectUnauthorized: false, // the probe does not verify the server cert
-      servername,
-    });
-
-    const finish = (reply: Buffer | null) => {
-      if (done) {
-        return;
-      }
-      done = true;
-      clearTimeout(timer);
-      socket.destroy();
-      resolve(reply);
-    };
-
-    const timer = setTimeout(() => {
-      finish(null);
-    }, 2000); // the socket stays open for a 2 s reply window
-
-    socket.once('secureConnect', () => {
-      socket.write(DOT_PROBE_QUERY);
-    });
-    socket.once('data', (chunk: Buffer) => {
-      finish(chunk.subarray(0, 6));
-    });
-    socket.once('error', () => {
-      finish(null);
-    });
-    socket.once('close', () => {
-      finish(null);
-    });
+  const { promise, resolve } = Promise.withResolvers<Buffer | null>();
+  let done = false;
+  let timer: NodeJS.Timeout | null = null;
+  const socket = tlsConnect({
+    host: '127.0.0.1',
+    port: 853,
+    rejectUnauthorized: false, // the probe does not verify the server cert
+    servername,
   });
+
+  const finish = (reply: Buffer | null) => {
+    if (done) {
+      return;
+    }
+    done = true;
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
+    socket.destroy();
+    resolve(reply);
+  };
+
+  timer = setTimeout(() => {
+    finish(null);
+  }, 2000); // the socket stays open for a 2 s reply window
+
+  socket.once('secureConnect', () => {
+    socket.write(DOT_PROBE_QUERY);
+  });
+  socket.once('data', (chunk: Buffer) => {
+    finish(chunk.subarray(0, 6));
+  });
+  socket.once('error', () => {
+    finish(null);
+  });
+  socket.once('close', () => {
+    finish(null);
+  });
+
+  return promise;
 };
 
 // ok when the first 6 reply bytes match ^[0-9a-f]{4}123481 (length,
@@ -313,16 +315,6 @@ export const countOpenDotSockets = async (
     // a failed `ss` (spawn error, timeout) must not read as "0 active"
     return null;
   }
-};
-
-// the window's caddy log lines already parsed, in file order
-export const collectCaddyLogEntries = (
-  context: ServerContext,
-  sinceSeconds: number,
-): CaddyLogEntry[] => {
-  return readCaddyLogLinesSince(context, sinceSeconds).map((line) =>
-    parseCaddyLogEntry(line),
-  );
 };
 
 // listening ports

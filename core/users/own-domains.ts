@@ -159,8 +159,9 @@ export const ownDomainKey = (target: OwnTarget): OwnDomainKey => {
   }
 };
 
-const ownDomainKindOrder = (kind: OwnDomainRow['kind']): number => {
-  return kind === 'regex' ? 0 : 1;
+const OWN_DOMAIN_KIND_ORDER: Record<OwnDomainRow['kind'], number> = {
+  exact: 1,
+  regex: 0,
 };
 
 // listOwnDomains returns the level's allow/deny rows as
@@ -185,7 +186,7 @@ export const listOwnDomains = (
   rows.sort(
     (first, second) =>
       first.action.localeCompare(second.action) ||
-      ownDomainKindOrder(first.kind) - ownDomainKindOrder(second.kind) ||
+      OWN_DOMAIN_KIND_ORDER[first.kind] - OWN_DOMAIN_KIND_ORDER[second.kind] ||
       first.name.localeCompare(second.name),
   );
 

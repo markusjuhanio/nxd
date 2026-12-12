@@ -5,17 +5,6 @@ import type { ServerContext } from '../runtime/context.ts';
 import { extractValuesForKey } from '../runtime/config.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
-const readStatusFileText = (
-  context: ServerContext,
-  name: string,
-): string | null => {
-  const path = join(context.adminAuditDir, name);
-  if (!isReadableFile(path)) {
-    return null;
-  }
-  return readIfExists(path);
-};
-
 // backup.status holds TS, COUNT and FREE (disk space left; only the
 // details report shows FREE)
 export const readBackupStatus = (
@@ -25,7 +14,11 @@ export const readBackupStatus = (
   free: string;
   timestampSeconds: number;
 } | null => {
-  const text = readStatusFileText(context, 'backup.status');
+  const path = join(context.adminAuditDir, 'backup.status');
+  if (!isReadableFile(path)) {
+    return null;
+  }
+  const text = readIfExists(path);
   if (text === null) {
     return null;
   }

@@ -53,17 +53,7 @@ export const getUsage = (
   const firstDay =
     statsFiles.length === 0 ? null : statsFiles[statsFiles.length - 1].date;
 
-  // the stats-off set over the store's profile rows in sequence order,
-  // keyed by the current slash-separated account/user/profile form.
-  const statsOffKeys = new Set<string>();
-  for (const profileRow of readProfiles(context, accountId)) {
-    if (profileRow.statsOff) {
-      statsOffKeys.add(
-        profileKey(profileRow.acct, profileRow.user, profileRow.profile),
-      );
-    }
-  }
-
+  const profileRows = readProfiles(context, accountId);
   const totalsByKey = sumStatsByKey(context, days, nowMilliseconds);
 
   const sumForKey = (key: string): { blocked: number; queries: number } => {
@@ -73,7 +63,7 @@ export const getUsage = (
   // per-account totals plus one row per user/profile key.
   const accountsByName = new Map<string, UsageAccount>();
   const seenRows = new Set<string>();
-  for (const profileRow of readProfiles(context, accountId)) {
+  for (const profileRow of profileRows) {
     const rowKey = profileKey(
       profileRow.acct,
       profileRow.user,
@@ -103,53 +93,55 @@ export const getUsage = (
       blocked: rowTotals.blocked,
       key: rowKey,
       queries: rowTotals.queries,
-      statsOff: statsOffKeys.has(rowKey),
+      statsOff: profileRow.statsOff,
     });
   }
 
   // scope to one account when accountId is present; unscoped, the total is
   // `_all` and the limits are the full readRateLimit result.
-  const scopedTotal = { ...sumForKey('_all') };
-  let scopedLimits = { ...readRateLimit(context) };
+  const windowStart = formatDateDaysAgo(days - 1, nowMilliseconds);
+  const fullLimits = readRateLimit(context);
+  if (accountId === undefined) {
+    return {
+      accounts: [...accountsByName.values()],
+      days,
+      firstDay,
+      limits: { ...fullLimits },
+      total: { ...sumForKey('_all') },
+      windowStart,
+    };
+  }
 
-  if (accountId) {
-    // the scoped total sums every stats key under the account's `acct/`
-    // prefix — deleted profiles still count. stats-off queries live only
-    // in _all and cannot be split per account, so they stay out of the
-    // scoped total.
-    let queries = 0;
-    let blocked = 0;
-    for (const [key, totals] of totalsByKey) {
-      if (key.startsWith(`${accountId}/`)) {
-        queries += totals.queries;
-        blocked += totals.blocked;
-      }
+  // the scoped total sums every stats key under the account's `acct/`
+  // prefix — deleted profiles still count. stats-off queries live only
+  // in _all and cannot be split per account, so they stay out of the
+  // scoped total.
+  let queries = 0;
+  let blocked = 0;
+  for (const [key, totals] of totalsByKey) {
+    if (key.startsWith(`${accountId}/`)) {
+      queries += totals.queries;
+      blocked += totals.blocked;
     }
-    scopedTotal.queries = queries;
-    scopedTotal.blocked = blocked;
+  }
 
-    const entriesPerAccount = scopedLimits.entries.filter((entry) =>
-      entry.key.startsWith(`${accountId}/`),
-    );
+  const entriesPerAccount = fullLimits.entries.filter((entry) =>
+    entry.key.startsWith(`${accountId}/`),
+  );
 
-    scopedLimits = {
-      ...scopedLimits,
+  return {
+    accounts: [...accountsByName.values()],
+    days,
+    firstDay,
+    limits: {
       entries: entriesPerAccount,
       ip: 0,
       user: entriesPerAccount.reduce(
         (sum, entry) => sum + Number(entry.value),
         0,
       ),
-    };
-  }
-
-  // the rate-limit refusal counters.
-  return {
-    accounts: [...accountsByName.values()],
-    days,
-    firstDay,
-    limits: scopedLimits,
-    total: scopedTotal,
-    windowStart: formatDateDaysAgo(days - 1, nowMilliseconds),
+    },
+    total: { blocked, queries },
+    windowStart,
   };
 };

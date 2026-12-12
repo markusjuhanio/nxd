@@ -19,16 +19,13 @@ export const readCheckWindowStart = (
   nowSeconds: number,
 ): CheckWindowStart => {
   let startSeconds = nowSeconds - 86400;
-  if (isReadableFile(context.checkReset)) {
-    const raw = readIfExists(context.checkReset)?.trim();
-    // a non-integer file content leaves the window unchanged — only a
-    // plain decimal can win (the file is written as epoch seconds).
-    if (raw !== undefined && /^[0-9]+$/.test(raw)) {
-      const resetSeconds = Number(raw);
-      if (resetSeconds > startSeconds) {
-        startSeconds = resetSeconds;
-      }
-    }
+  const raw = isReadableFile(context.checkReset)
+    ? readIfExists(context.checkReset)?.trim()
+    : undefined;
+  // a non-integer file content leaves the window unchanged — only a
+  // plain decimal can win (the file is written as epoch seconds).
+  if (raw !== undefined && /^[0-9]+$/.test(raw)) {
+    startSeconds = Math.max(startSeconds, Number(raw));
   }
   return {
     startDateText: formatLocalDateTime(startSeconds * 1000),

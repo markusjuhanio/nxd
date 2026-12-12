@@ -68,27 +68,27 @@ export const sumStatsByKey = (
   days: number,
   nowMilliseconds: number,
 ): Map<string, { blocked: number; queries: number }> => {
+  const lines = listStatsDayFiles(context, days, nowMilliseconds).flatMap(
+    ({ path }) => {
+      const text = readIfExists(path);
+      return text === null ? [] : text.split('\n');
+    },
+  );
+
   const totalsByKey = new Map<string, { blocked: number; queries: number }>();
-  for (const { path } of listStatsDayFiles(context, days, nowMilliseconds)) {
-    const text = readIfExists(path);
-    if (text === null) {
+  for (const line of lines) {
+    const fields = line.split(/\s+/).filter((field) => field !== '');
+    if (fields.length !== 3) {
       continue;
     }
 
-    for (const line of text.split('\n')) {
-      const fields = line.split(/\s+/).filter((field) => field !== '');
-      if (fields.length !== 3) {
-        continue;
-      }
-
-      const currentTotals = totalsByKey.get(fields[0]) ?? {
-        blocked: 0,
-        queries: 0,
-      };
-      currentTotals.queries += parseLeadingNumber(fields[1]);
-      currentTotals.blocked += parseLeadingNumber(fields[2]);
-      totalsByKey.set(fields[0], currentTotals);
-    }
+    const currentTotals = totalsByKey.get(fields[0]) ?? {
+      blocked: 0,
+      queries: 0,
+    };
+    currentTotals.queries += parseLeadingNumber(fields[1]);
+    currentTotals.blocked += parseLeadingNumber(fields[2]);
+    totalsByKey.set(fields[0], currentTotals);
   }
   return totalsByKey;
 };
@@ -205,14 +205,16 @@ export const trimStatsAndThreatLogs = (
 
   for (const fileName of threatFileNames) {
     if (
-      /^\d{4}-\d{2}-\d{2}\.log$/.test(fileName) &&
-      compareStrings(fileName.slice(0, 10), retentionCutoffDate) < 0
+      !/^\d{4}-\d{2}-\d{2}\.log$/.test(fileName) ||
+      compareStrings(fileName.slice(0, 10), retentionCutoffDate) >= 0
     ) {
-      try {
-        unlinkSync(`${context.threatsDir}/${fileName}`);
-      } catch {
-        // an unreadable entry stays; the file is data, not a crash cause.
-      }
+      continue;
+    }
+
+    try {
+      unlinkSync(`${context.threatsDir}/${fileName}`);
+    } catch {
+      // an unreadable entry stays; the file is data, not a crash cause.
     }
   }
 };

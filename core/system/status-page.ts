@@ -180,10 +180,10 @@ const stagePublicFonts = (
   // dotfiles are skipped
   for (const directory of [join(outDir, 'fonts'), join(liveDir, 'fonts')]) {
     chmodSync(directory, 0o755);
-    for (const name of readdirSync(directory)) {
-      if (name.startsWith('.')) {
-        continue;
-      }
+    const visibleFiles = readdirSync(directory).filter(
+      (name) => !name.startsWith('.'),
+    );
+    for (const name of visibleFiles) {
       chmodSync(join(directory, name), 0o644);
     }
   }

@@ -53,12 +53,14 @@ const hasSymlinkInPath = (base: string, relativePath: string): boolean => {
   let currentPath = base;
   for (const part of relativePath.split('/')) {
     currentPath = join(currentPath, part);
+    let isLink: boolean;
     try {
-      if (lstatSync(currentPath).isSymbolicLink()) {
-        return true;
-      }
+      isLink = lstatSync(currentPath).isSymbolicLink();
     } catch {
       return false;
+    }
+    if (isLink) {
+      return true;
     }
   }
   return false;
@@ -101,6 +103,107 @@ export type RestoreOutcome =
   | { kind: 'early'; lines: string[] }
   | { fail: number; items: RestoreItem[]; kind: 'report'; pass: number };
 
+// backup's consistent snapshot of the store; a backup without it
+// simply lacks the file → INFO, not FAIL.
+const checkStoreSnapshot = (root: string): RestoreItem => {
+  if (hasSymlinkInPath(root, 'state/data.sqlite')) {
+    return {
+      kind: 'fail',
+      label: 'state/data.sqlite',
+      note: 'symlinked path in archive',
+    };
+  }
+
+  const dataDb = join(root, 'state', 'data.sqlite');
+  if (!isFile(dataDb)) {
+    return {
+      kind: 'info',
+      label: 'state/data.sqlite',
+      note: 'absent (backup predates the store snapshot)',
+    };
+  }
+
+  const tables = new Set<string>();
+  let preSplit: boolean;
+  let database: DatabaseSync | null = null;
+  try {
+    database = new DatabaseSync(dataDb, { readOnly: true });
+    preSplit = isPreSplitStoreShape(database);
+    for (const row of database
+      .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+      .all()) {
+      tables.add(String(row.name));
+    }
+  } catch {
+    return {
+      kind: 'fail',
+      label: 'state/data.sqlite',
+      note: 'core/store/schema.ts STORE_SCHEMA',
+    };
+  } finally {
+    database?.close();
+  }
+
+  // a pre-split snapshot carries all eight table names but the old
+  // columns — the service would refuse it, so the check fails it here
+  if (preSplit) {
+    return {
+      kind: 'fail',
+      label: 'state/data.sqlite',
+      note: 'pre-split store layout',
+    };
+  }
+  if (STORE_TABLES.every((tableName) => tables.has(tableName))) {
+    return { kind: 'pass', label: 'state/data.sqlite' };
+  }
+  return {
+    kind: 'fail',
+    label: 'state/data.sqlite',
+    note: 'core/store/schema.ts STORE_SCHEMA',
+  };
+};
+
+// dirent.isDirectory() is false for a symlink — a linked dir counts
+// as absent instead of being followed out of the tree.
+const listSubdirectoryNames = (dirPath: string): string[] => {
+  try {
+    return readdirSync(dirPath, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+  } catch {
+    return [];
+  }
+};
+
+// caddy-side wildcard certs consumed by core/dnsdist/dnsdist.ts:51 —
+// count only, never print names.
+const checkCaddyWildcardCerts = (rootfs: string): RestoreItem => {
+  const certificateRelativePath =
+    'var/lib/caddy/.local/share/caddy/certificates';
+  if (hasSymlinkInPath(rootfs, certificateRelativePath)) {
+    return {
+      kind: 'fail',
+      label: 'caddy wildcard certs',
+      note: 'symlinked path in archive',
+    };
+  }
+
+  const certRoot = join(rootfs, certificateRelativePath);
+  let certs = 0;
+  for (const issuerName of listSubdirectoryNames(certRoot)) {
+    certs += listSubdirectoryNames(join(certRoot, issuerName)).length;
+  }
+
+  if (certs > 0) {
+    return { kind: 'pass', label: `caddy wildcard certs (${certs})` };
+  }
+  return {
+    kind: 'fail',
+    label: 'caddy wildcard certs',
+    note: 'core/dnsdist/dnsdist.ts:51',
+  };
+};
+
 // every PASS/FAIL/INFO check the §4 runbook
 // and manual/05-recovery.md consume.
 export const verifyRestoreTree = async (
@@ -111,16 +214,22 @@ export const verifyRestoreTree = async (
   const items: RestoreItem[] = [];
   let pass = 0;
   let fail = 0;
+  const recordItem = (item: RestoreItem) => {
+    items.push(item);
+    if (item.kind === 'pass') {
+      pass++;
+    } else if (item.kind === 'fail') {
+      fail++;
+    }
+  };
   const addPassItem = (label: string) => {
-    items.push({ kind: 'pass', label });
-    pass++;
+    recordItem({ kind: 'pass', label });
   };
   const addFailItem = (label: string, consumer: string) => {
-    items.push({ kind: 'fail', label, note: consumer });
-    fail++;
+    recordItem({ kind: 'fail', label, note: consumer });
   };
   const addInfoItem = (label: string, note: string) => {
-    items.push({ kind: 'info', label, note });
+    recordItem({ kind: 'info', label, note });
   };
   const requireArchivePath = (
     probe: (path: string) => boolean,
@@ -250,49 +359,7 @@ export const verifyRestoreTree = async (
     'opt/nxd/dns/data',
     '04-operations-and-deploy.md:149-153',
   );
-  // backup's consistent snapshot of the store; a backup without it
-  // simply lacks the file → INFO, not FAIL
-  const dataDb = join(root, 'state', 'data.sqlite');
-  if (hasSymlinkInPath(root, 'state/data.sqlite')) {
-    addFailItem('state/data.sqlite', 'symlinked path in archive');
-  } else if (!isFile(dataDb)) {
-    addInfoItem(
-      'state/data.sqlite',
-      'absent (backup predates the store snapshot)',
-    );
-  } else {
-    const tables = new Set<string>();
-    let readable = true;
-    let preSplit = false;
-    try {
-      const database = new DatabaseSync(dataDb, { readOnly: true });
-      try {
-        preSplit = isPreSplitStoreShape(database);
-        for (const row of database
-          .prepare("SELECT name FROM sqlite_master WHERE type='table'")
-          .all()) {
-          tables.add(String(row.name));
-        }
-      } finally {
-        database.close();
-      }
-    } catch {
-      readable = false;
-    }
-
-    // a pre-split snapshot carries all eight table names but the old
-    // columns — the service would refuse it, so the check fails it here
-    if (readable && preSplit) {
-      addFailItem('state/data.sqlite', 'pre-split store layout');
-    } else if (
-      readable &&
-      STORE_TABLES.every((tableName) => tables.has(tableName))
-    ) {
-      addPassItem('state/data.sqlite');
-    } else {
-      addFailItem('state/data.sqlite', 'core/store/schema.ts STORE_SCHEMA');
-    }
-  }
+  recordItem(checkStoreSnapshot(root));
   requireArchiveFile(
     'opt/nxd/dns/backup-recipient.txt',
     'opt/nxd/dns/backup-recipient.txt',
@@ -331,43 +398,7 @@ export const verifyRestoreTree = async (
     'manual/05-recovery.md:71',
   );
 
-  // caddy-side wildcard certs consumed by core/dnsdist/dnsdist.ts:51 —
-  // count only, never print names. the walk root is guarded too:
-  // dirent.isDirectory() below only keeps entries from being followed.
-  const certificateRelativePath =
-    'var/lib/caddy/.local/share/caddy/certificates';
-  if (hasSymlinkInPath(rootfs, certificateRelativePath)) {
-    addFailItem('caddy wildcard certs', 'symlinked path in archive');
-  } else {
-    let certs = 0;
-    try {
-      const certRoot = join(rootfs, certificateRelativePath);
-      // dirent.isDirectory() is false for a symlink — a linked dir
-      // counts as absent instead of being followed out of the tree
-      for (const issuerEntry of readdirSync(certRoot, {
-        withFileTypes: true,
-      })) {
-        if (!issuerEntry.isDirectory()) {
-          continue;
-        }
-        const issuerPath = join(certRoot, issuerEntry.name);
-        for (const certificateEntry of readdirSync(issuerPath, {
-          withFileTypes: true,
-        })) {
-          if (certificateEntry.isDirectory()) {
-            certs++;
-          }
-        }
-      }
-    } catch {
-      // missing certificates dir counts as 0
-    }
-    if (certs > 0) {
-      addPassItem(`caddy wildcard certs (${certs})`);
-    } else {
-      addFailItem('caddy wildcard certs', 'core/dnsdist/dnsdist.ts:51');
-    }
-  }
+  recordItem(checkCaddyWildcardCerts(rootfs));
 
   // produced but no restore-step consumer: reported, not failed
   // (state/ is in the outer archive)
@@ -460,6 +491,62 @@ export const verifyRestoreTree = async (
   return { fail, items, pass };
 };
 
+// decrypt the outer tar (the tool writes the plaintext tar itself:
+// binary output cannot pass through a utf8 capture, so the output
+// goes to a file with `-o`). returns early diagnostic lines on failure.
+const decryptOuterArchive = async (
+  backup: string,
+  outer: string,
+  key: string | undefined,
+  runner: Runner | undefined,
+): Promise<string[] | null> => {
+  if (backup.endsWith('.gpg')) {
+    const result = await run(['gpg', '-d', '-o', outer, backup], {
+      allowFail: true,
+      runner,
+      stderr: 'capture',
+      stdin: 'inherit',
+    });
+    if (result.code === 0) {
+      return null;
+    }
+
+    // gpg stderr indented two spaces, passphrase/Pinentry lines
+    // dropped, at most 5 lines
+    const lines = [`FAIL decrypt: gpg could not decrypt ${backup}`];
+    const filteredLines = splitOutputLines(result.stderr)
+      .filter((line) => !/passphrase|Pinentry/.test(line))
+      .slice(0, 5);
+    for (const line of filteredLines) {
+      lines.push(`  ${line}`);
+    }
+    return lines;
+  }
+
+  if (backup.endsWith('.age')) {
+    if (key === undefined || !isFile(key)) {
+      return ['FAIL decrypt: .age backup needs --key <identity-file>'];
+    }
+    const result = await run(['age', '-d', '-i', key, '-o', outer, backup], {
+      allowFail: true,
+      runner,
+      stderr: 'capture',
+      stdin: 'ignore',
+    });
+    if (result.code === 0) {
+      return null;
+    }
+
+    // the first 3 age stderr lines, raw and unfiltered
+    return [
+      `FAIL decrypt: age could not decrypt ${backup}`,
+      ...splitOutputLines(result.stderr).slice(0, 3),
+    ];
+  }
+
+  return ['FAIL decrypt: unknown backup type (expected .gpg or .age)'];
+};
+
 export const testBackupRestore = async (
   context: ServerContext,
   options: { backup: string; key?: string },
@@ -477,53 +564,14 @@ export const testBackupRestore = async (
     mkdirSync(rootfs, { recursive: true });
     const outer = join(workDirectory, 'outer.tar');
 
-    // decrypt the outer tar (the tool writes the plaintext tar
-    // itself: binary output cannot pass through a utf8 capture, so
-    // the output goes to a file with `-o`)
-    if (backup.endsWith('.gpg')) {
-      const result = await run(['gpg', '-d', '-o', outer, backup], {
-        allowFail: true,
-        runner: context.dependencies.runner,
-        stderr: 'capture',
-        stdin: 'inherit',
-      });
-      if (result.code !== 0) {
-        // gpg stderr indented two spaces, passphrase/Pinentry lines
-        // dropped, at most 5 lines
-        const lines = [`FAIL decrypt: gpg could not decrypt ${backup}`];
-        for (const line of splitOutputLines(result.stderr)
-          .filter((line) => !/passphrase|Pinentry/.test(line))
-          .slice(0, 5)) {
-          lines.push(`  ${line}`);
-        }
-        return { kind: 'early', lines };
-      }
-    } else if (backup.endsWith('.age')) {
-      if (key === undefined || !isFile(key)) {
-        return {
-          kind: 'early',
-          lines: ['FAIL decrypt: .age backup needs --key <identity-file>'],
-        };
-      }
-      const result = await run(['age', '-d', '-i', key, '-o', outer, backup], {
-        allowFail: true,
-        runner: context.dependencies.runner,
-        stderr: 'capture',
-        stdin: 'ignore',
-      });
-      if (result.code !== 0) {
-        // the first 3 age stderr lines, raw and unfiltered
-        const lines = [`FAIL decrypt: age could not decrypt ${backup}`];
-        for (const line of splitOutputLines(result.stderr).slice(0, 3)) {
-          lines.push(line);
-        }
-        return { kind: 'early', lines };
-      }
-    } else {
-      return {
-        kind: 'early',
-        lines: ['FAIL decrypt: unknown backup type (expected .gpg or .age)'],
-      };
+    const decryptLines = await decryptOuterArchive(
+      backup,
+      outer,
+      key,
+      context.dependencies.runner,
+    );
+    if (decryptLines !== null) {
+      return { kind: 'early', lines: decryptLines };
     }
 
     // member pre-scan before extraction: a name that is absolute or

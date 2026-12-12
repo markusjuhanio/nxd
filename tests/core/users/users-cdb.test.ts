@@ -342,7 +342,20 @@ void test('a stale service-level row never reaches users.cdb', () => {
       'INSERT INTO own_domains (level, acct, user, profile, name, kind, action, comment) ' +
         'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     ).run('service', '_', '', '', 'stale.example.com', 'exact', 'deny', '');
-    assert.equal(listOwnDomainRows(db).length, 1);
+    db.prepare(
+      'INSERT INTO own_domains (level, acct, user, profile, name, kind, action, comment) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run(
+      'service',
+      'a1x',
+      'liisa',
+      '',
+      'stale-user.example.com',
+      'exact',
+      'deny',
+      '',
+    );
+    assert.equal(listOwnDomainRows(db).length, 2);
   } finally {
     db.close();
   }

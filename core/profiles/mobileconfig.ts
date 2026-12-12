@@ -23,6 +23,15 @@ import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { readProfileRow } from '../users/users.ts';
 
+export const readRequiredDomain = (ctx: ServerContext): string => {
+  const domain =
+    parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  if (domain === '') {
+    throw new NxdError('failed', 'DOMAIN missing in config.env');
+  }
+  return domain;
+};
+
 export const buildProfileIdentifier = (
   account: string,
   user: string,
@@ -140,9 +149,6 @@ export const updateProfile = async (
   user: string,
   profile: string,
 ): Promise<{ certificateEndDate: string }> => {
-  const domain =
-    parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-
   // the store's profile row; 'profile not found' covers both a
   // missing profile and an unknown user like the other commands
   const row = readProfileRow(ctx, account, user, profile);
@@ -177,6 +183,8 @@ export const updateProfile = async (
       `bad sni for ${profileKey(account, user, profile)}`,
     );
   }
+
+  const domain = readRequiredDomain(ctx);
 
   const accountName = row.acct || 'unknown';
   const id = buildProfileIdentifier(accountName, user, profile);

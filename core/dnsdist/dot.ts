@@ -117,59 +117,61 @@ export const parseARecords = (message: Buffer): string[] => {
 // as SNI. resolve the answer's A records, or [] on any failure: connect
 // error, timeout, short reply or malformed reply. the certificate is not
 // verified because the check is the DNS answer, not the chain.
-export const dotQuery: DotQuery = ({ name, servername, timeoutMs }) => {
-  return new Promise((resolve) => {
-    // build the frame first: if encodeDnsWireName rejects the name, the
-    // promise rejects here and callers resolve '' instead of throwing inside
-    // a listener.
-    const queryFrame = buildDotQueryFrame(name);
-    let finished = false;
-    let receivedBytes = Buffer.alloc(0);
+export const dotQuery: DotQuery = async ({ name, servername, timeoutMs }) => {
+  // build the frame first: if encodeDnsWireName rejects the name, the
+  // promise rejects here and callers resolve '' instead of throwing inside
+  // a listener.
+  const queryFrame = buildDotQueryFrame(name);
+  const { promise, resolve } = Promise.withResolvers<string[]>();
+  let finished = false;
+  let receivedBytes = Buffer.alloc(0);
+  let timer: NodeJS.Timeout | null = null;
 
-    const socket = tlsConnect({
-      host: '127.0.0.1',
-      port: 853,
-      rejectUnauthorized: false,
-      servername,
-    });
-    const finish = (addresses: string[]) => {
-      if (finished) {
-        return;
-      }
-      finished = true;
-      clearTimeout(timer);
-      socket.destroy();
-      resolve(addresses);
-    };
-
-    const timer = setTimeout(() => {
-      finish([]);
-    }, timeoutMs);
-
-    socket.once('secureConnect', () => {
-      socket.write(queryFrame);
-    });
-
-    socket.on('data', (chunk: Buffer) => {
-      receivedBytes = Buffer.concat([receivedBytes, chunk]);
-      if (
-        receivedBytes.length >= 2 &&
-        receivedBytes.length >= 2 + receivedBytes.readUInt16BE(0)
-      ) {
-        finish(
-          parseARecords(
-            receivedBytes.subarray(2, 2 + receivedBytes.readUInt16BE(0)),
-          ),
-        );
-      }
-    });
-
-    socket.once('error', () => {
-      finish([]);
-    });
-
-    socket.once('close', () => {
-      finish([]);
-    });
+  const socket = tlsConnect({
+    host: '127.0.0.1',
+    port: 853,
+    rejectUnauthorized: false,
+    servername,
   });
+  const finish = (addresses: string[]) => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
+    socket.destroy();
+    resolve(addresses);
+  };
+
+  timer = setTimeout(() => {
+    finish([]);
+  }, timeoutMs);
+
+  socket.once('secureConnect', () => {
+    socket.write(queryFrame);
+  });
+
+  socket.on('data', (chunk: Buffer) => {
+    receivedBytes = Buffer.concat([receivedBytes, chunk]);
+    if (receivedBytes.length < 2) {
+      return;
+    }
+    const frameLength = receivedBytes.readUInt16BE(0);
+    if (receivedBytes.length < 2 + frameLength) {
+      return;
+    }
+    finish(parseARecords(receivedBytes.subarray(2, 2 + frameLength)));
+  });
+
+  socket.once('error', () => {
+    finish([]);
+  });
+
+  socket.once('close', () => {
+    finish([]);
+  });
+
+  return promise;
 };

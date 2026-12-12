@@ -173,6 +173,19 @@ export const updateCaddy = async (
   }
 };
 
+const collectMatchingTimestampLines = (
+  text: string,
+  sinceSeconds: number,
+  lines: string[],
+): void => {
+  for (const line of text.split('\n')) {
+    const match = /"ts":([0-9]+)/.exec(line);
+    if (match !== null && Number(match[1]) >= sinceSeconds) {
+      lines.push(line);
+    }
+  }
+};
+
 // the caddy log window: rotated files gunzip'd in glob order, then
 // the live log; only lines with "ts":N >= sinceSeconds survive. lines
 // stay raw — consumers do their own field extraction.
@@ -181,14 +194,6 @@ export const readCaddyLogLinesSince = (
   sinceSeconds: number,
 ): string[] => {
   const lines: string[] = [];
-  const pushText = (text: string) => {
-    for (const line of text.split('\n')) {
-      const match = /"ts":([0-9]+)/.exec(line);
-      if (match !== null && Number(match[1]) >= sinceSeconds) {
-        lines.push(line);
-      }
-    }
-  };
 
   let names: string[];
   try {
@@ -200,23 +205,20 @@ export const readCaddyLogLinesSince = (
   for (const name of names
     .filter((name) => /^access-.*\.log\.gz$/.test(name))
     .sort(compareStrings)) {
-    let fileBuffer: Buffer;
+    let text: string;
     try {
-      fileBuffer = readFileSync(join(context.caddyLogDir, name));
+      text = gunzipSync(readFileSync(join(context.caddyLogDir, name))).toString(
+        'utf8',
+      );
     } catch {
-      continue; // a vanishing file is skipped silently
+      continue; // a vanishing or corrupt rotated log is skipped
     }
-    try {
-      fileBuffer = gunzipSync(fileBuffer);
-    } catch {
-      // non-gzip content passes through unchanged
-    }
-    pushText(fileBuffer.toString('utf8'));
+    collectMatchingTimestampLines(text, sinceSeconds, lines);
   }
 
   const currentLogText = readIfExists(join(context.caddyLogDir, 'access.log'));
   if (currentLogText !== null) {
-    pushText(currentLogText);
+    collectMatchingTimestampLines(currentLogText, sinceSeconds, lines);
   }
   return lines;
 };

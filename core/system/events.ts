@@ -106,101 +106,93 @@ export const createDohRequestWindow = (
   };
 };
 
-const createAccessLogLineHandler = (
+const handleAccessLogLine = async (
+  line: string,
+  tagger: IpTagger,
+  emit: (line: string) => void,
+): Promise<void> => {
+  const entry = parseCaddyLogEntry(line);
+  const timestamp = entry.ts ?? 0;
+  const ip = stripControlCharacters(entry.remoteIp ?? '');
+  const code = entry.status === null ? '' : String(entry.status);
+  const method = stripControlCharacters(entry.method ?? '');
+  let uri = stripControlCharacters(entry.uri ?? '');
+  uri = uri.replace(/\/p-[A-Za-z0-9_-]+/g, '/p-***');
+  uri = clipToMaxLength(uri, WEB_URI_MAX_LENGTH);
+
+  let color: string;
+  if (/^[45]/.test(code)) {
+    color = `${ANSI_ESCAPE}[33m`;
+  } else if (Number(code) === 0) {
+    color = `${ANSI_ESCAPE}[2m`;
+  } else {
+    color = `${ANSI_ESCAPE}[32m`;
+  }
+  const tag = stripControlCharacters(await tagger.tagIp(ip)); // PTR-derived — remote-controlled text
+  emit(
+    `${formatTimeOfDay(timestamp * 1000)}  ${color}WEB   ${code} ${method} ${uri} · ${ip} · ${tag}${ANSI_ESCAPE}[0m`,
+  );
+};
+
+const handleFirewallLine = async (
+  line: string,
+  tagger: IpTagger,
+  emit: (line: string) => void,
+): Promise<void> => {
+  if (!line.includes('UFW BLOCK') || /DST=(224|239|255)\./.test(line)) {
+    return;
+  }
+
+  let sourceIp = '';
+  let destinationPort = '';
+  let protocol = '';
+  let isSyn = false;
+  for (const field of line.split(/\s+/)) {
+    if (field.startsWith('SRC=')) {
+      sourceIp = stripControlCharacters(field.slice(4));
+    } else if (field.startsWith('DPT=')) {
+      destinationPort = stripControlCharacters(field.slice(4));
+    } else if (field.startsWith('PROTO=')) {
+      protocol = stripControlCharacters(field.slice(6));
+    } else if (field === 'SYN') {
+      isSyn = true;
+    }
+  }
+
+  // re-connects to web/DoT ports are routine — only SYNs print
+  const destinationPortNumber = Number(destinationPort);
+  if (
+    (destinationPortNumber === 80 ||
+      destinationPortNumber === 443 ||
+      destinationPortNumber === 853) &&
+    !isSyn
+  ) {
+    return;
+  }
+
+  const peerTag = /^[0-9.]+$/.test(sourceIp)
+    ? stripControlCharacters(await tagger.tagIp(sourceIp))
+    : '-';
+  emit(
+    `${extractSyslogTime(line)}  ${ANSI_ESCAPE}[31mFW    ${sourceIp} -> ${destinationPort === '' ? '-' : `:${destinationPort}`} ${protocol} · ${peerTag}${ANSI_ESCAPE}[0m`,
+  );
+};
+
+const createDotLineHandler = (
   tagger: IpTagger,
   emit: (line: string) => void,
 ): ((line: string) => void) => {
-  return createSerializedLineHandler(async (line) => {
-    const entry = parseCaddyLogEntry(line);
-    const timestamp = entry.ts ?? 0;
-    const ip = stripControlCharacters(entry.remoteIp ?? '');
-    const code = entry.status === null ? '' : String(entry.status);
-    const method = stripControlCharacters(entry.method ?? '');
-    let uri = stripControlCharacters(entry.uri ?? '');
-    uri = uri.replace(/\/p-[A-Za-z0-9_-]+/g, '/p-***');
-    uri = clipToMaxLength(uri, WEB_URI_MAX_LENGTH);
-
-    let color: string;
-    if (/^[45]/.test(code)) {
-      color = `${ANSI_ESCAPE}[33m`;
-    } else if (Number(code) === 0) {
-      color = `${ANSI_ESCAPE}[2m`;
-    } else {
-      color = `${ANSI_ESCAPE}[32m`;
-    }
-    const tag = stripControlCharacters(await tagger.tagIp(ip)); // PTR-derived — remote-controlled text
-    emit(
-      `${formatTimeOfDay(timestamp * 1000)}  ${color}WEB   ${code} ${method} ${uri} · ${ip} · ${tag}${ANSI_ESCAPE}[0m`,
-    );
-  });
-};
-
-const createKernelLineHandlers = (
-  tagger: IpTagger,
-  emit: (line: string) => void,
-): {
-  dotLine: (line: string) => void;
-  firewallLine: (line: string) => void;
-  outboundLine: (line: string) => void;
-} => {
   let lastAllowedDotSourceIp = '';
-  const firewallLine = createSerializedLineHandler(async (line: string) => {
-    if (!line.includes('UFW BLOCK')) {
-      return;
-    }
-    if (/DST=(224|239|255)\./.test(line)) {
-      return;
-    }
-    let sourceIp = '';
-    let destinationPort = '';
-    let protocol = '';
-    let isSyn = false;
-    for (const field of line.split(/\s+/)) {
-      if (field.startsWith('SRC=')) {
-        sourceIp = stripControlCharacters(field.slice(4));
-      }
-      if (field.startsWith('DPT=')) {
-        destinationPort = stripControlCharacters(field.slice(4));
-      }
-      if (field.startsWith('PROTO=')) {
-        protocol = stripControlCharacters(field.slice(6));
-      }
-      if (field === 'SYN') {
-        isSyn = true;
-      }
-    }
-
-    // re-connects to web/DoT ports are routine — only SYNs print
-    const destinationPortNumber = Number(destinationPort);
-    if (
-      (destinationPortNumber === 80 ||
-        destinationPortNumber === 443 ||
-        destinationPortNumber === 853) &&
-      !isSyn
-    ) {
-      return;
-    }
-
-    const peerTag = /^[0-9.]+$/.test(sourceIp)
-      ? stripControlCharacters(await tagger.tagIp(sourceIp))
-      : '-';
-    emit(
-      `${extractSyslogTime(line)}  ${ANSI_ESCAPE}[31mFW    ${sourceIp} -> ${destinationPort === '' ? '-' : `:${destinationPort}`} ${protocol} · ${peerTag}${ANSI_ESCAPE}[0m`,
-    );
-  });
-  const dotLine = createSerializedLineHandler(async (line: string) => {
+  return createSerializedLineHandler(async (line: string) => {
     if (!/DOT-REAL|UFW ALLOW.* DPT=853 /.test(line)) {
       return;
     }
     if (/UFW ALLOW/.test(line)) {
-      // last ^SRC= field wins
-      let sourceIp = '';
-      for (const field of line.split(/\s+/)) {
-        if (field.startsWith('SRC=')) {
-          sourceIp = stripControlCharacters(field.slice(4));
-        }
-      }
-      lastAllowedDotSourceIp = sourceIp;
+      // last SRC= field wins
+      const lastSourceMatch = line.match(/(?:^|\s)SRC=\S*/g)?.at(-1) ?? '';
+      lastAllowedDotSourceIp = stripControlCharacters(
+        lastSourceMatch.trim().slice(4),
+      );
       return;
     }
     const ip = lastAllowedDotSourceIp === '' ? 'local' : lastAllowedDotSourceIp;
@@ -212,127 +204,158 @@ const createKernelLineHandlers = (
       `${extractSyslogTime(line)}  ${ANSI_ESCAPE}[36mDoT   conn · ${ip} · ${peerTag}${ANSI_ESCAPE}[0m`,
     );
   });
-  const outboundLine = (line: string) => {
-    let serviceName = '';
-    if (line.includes('DNSDIST-OUT')) {
-      serviceName = 'dnsdist';
-    } else if (line.includes('CADDY-OUT')) {
-      serviceName = 'caddy';
-    }
-    if (serviceName === '') {
-      return;
-    }
-    // extract the DST= and DPT= fields
-    let destination = '';
-    let port = '';
-    for (const field of line.split(/\s+/)) {
-      if (field.startsWith('DST=')) {
-        destination = stripControlCharacters(field.slice(4));
-      }
-      if (field.startsWith('DPT=')) {
-        port = stripControlCharacters(field.slice(4));
-      }
-    }
-    emit(
-      `${extractSyslogTime(line)}  ${ANSI_ESCAPE}[31mOUT   ${serviceName} · ${destination}:${port} blocked${ANSI_ESCAPE}[0m`,
-    );
-  };
-  return { dotLine, firewallLine, outboundLine };
 };
 
-const createAuthLineHandler = (
+const handleOutboundLine = (
+  line: string,
+  emit: (line: string) => void,
+): void => {
+  let serviceName = '';
+  if (line.includes('DNSDIST-OUT')) {
+    serviceName = 'dnsdist';
+  } else if (line.includes('CADDY-OUT')) {
+    serviceName = 'caddy';
+  }
+  if (serviceName === '') {
+    return;
+  }
+
+  let destination = '';
+  let port = '';
+  for (const field of line.split(/\s+/)) {
+    if (field.startsWith('DST=')) {
+      destination = stripControlCharacters(field.slice(4));
+    } else if (field.startsWith('DPT=')) {
+      port = stripControlCharacters(field.slice(4));
+    }
+  }
+  emit(
+    `${extractSyslogTime(line)}  ${ANSI_ESCAPE}[31mOUT   ${serviceName} · ${destination}:${port} blocked${ANSI_ESCAPE}[0m`,
+  );
+};
+
+const emitSudoLine = (line: string, emit: (line: string) => void): void => {
+  const user = stripControlCharacters(line.trim().split(/\s+/)[5] ?? '');
+  if (/incorrect password attempt/.test(line)) {
+    emit(
+      `${extractSyslogTime(line)}  ${ANSI_ESCAPE}[31mSUDO  wrong password · ${user}${ANSI_ESCAPE}[0m`,
+    );
+    return;
+  }
+
+  const commandMatch = /COMMAND=.*/.exec(line);
+  if (commandMatch === null) {
+    return;
+  }
+  let commandText = stripControlCharacters(commandMatch[0].slice(8));
+  if (/live\.(sh|ts)/.test(commandText)) {
+    return;
+  }
+  commandText = clipToMaxLength(
+    commandText.replace(/^\/[^ ]*\//, ''),
+    TEXT_MAX_LENGTH,
+  );
+  emit(
+    `${extractSyslogTime(line)}  ${ANSI_ESCAPE}[33mSUDO  ${user} · ${commandText}${ANSI_ESCAPE}[0m`,
+  );
+};
+
+const parseSshAuthFields = (
+  line: string,
+): { sourceIp: string; user: string } => {
+  let user = '';
+  let sourceIp = '';
+  const fields = line.split(/\s+/);
+  for (let index = 0; index < fields.length; index++) {
+    if (fields[index] === 'from') {
+      sourceIp = fields[index + 1] ?? '';
+    } else if (fields[index] === 'for' && fields[index + 1] === 'invalid') {
+      user = fields[index + 3] ?? '';
+    } else if (fields[index] === 'for') {
+      user = fields[index + 1] ?? '';
+    } else if (fields[index] === 'user' && fields[index - 1] === 'Invalid') {
+      user = fields[index + 1] ?? '';
+    }
+  }
+  return { sourceIp, user };
+};
+
+const handleAuthLine = async (
+  line: string,
   tagger: IpTagger,
   emit: (line: string) => void,
-): ((line: string) => void) => {
-  return createSerializedLineHandler(async (line) => {
-    if (/sudo/.test(line)) {
-      const user = stripControlCharacters(line.trim().split(/\s+/)[5] ?? '');
-      if (/incorrect password attempt/.test(line)) {
-        emit(
-          `${extractSyslogTime(line)}  ${ANSI_ESCAPE}[31mSUDO  wrong password · ${user}${ANSI_ESCAPE}[0m`,
-        );
-        return;
-      }
+): Promise<void> => {
+  if (/sudo/.test(line)) {
+    emitSudoLine(line, emit);
+    return;
+  }
 
-      const commandMatch = /COMMAND=.*/.exec(line);
-      if (commandMatch === null) {
-        return;
-      }
-      let commandText = stripControlCharacters(commandMatch[0].slice(8));
-      if (/live\.(sh|ts)/.test(commandText)) {
-        return;
-      }
-      commandText = commandText.replace(/^\/[^ ]*\//, '');
-      commandText = clipToMaxLength(commandText, TEXT_MAX_LENGTH);
-      emit(
-        `${extractSyslogTime(line)}  ${ANSI_ESCAPE}[33mSUDO  ${user} · ${commandText}${ANSI_ESCAPE}[0m`,
-      );
-      return;
-    }
+  let color: string;
+  let actionLabel: string;
+  if (/Accepted /.test(line)) {
+    color = `${ANSI_ESCAPE}[33m`;
+    actionLabel = 'login';
+  } else if (
+    /Invalid user /.test(line) ||
+    (/Failed /.test(line) && !/invalid user/.test(line))
+  ) {
+    color = `${ANSI_ESCAPE}[31m`;
+    actionLabel = 'failed';
+  } else {
+    return;
+  }
 
-    let user = '';
-    let sourceIp = '';
-    const fields = line.split(/\s+/);
-    for (let index = 0; index < fields.length; index++) {
-      if (fields[index] === 'from') {
-        sourceIp = fields[index + 1] ?? '';
-      }
-      if (fields[index] === 'for') {
-        user = fields[index + 1] ?? '';
-        if (user === 'invalid') {
-          user = fields[index + 3] ?? '';
-        }
-      }
-      if (fields[index] === 'user' && fields[index - 1] === 'Invalid') {
-        user = fields[index + 1] ?? '';
-      }
-    }
-
-    let color: string;
-    let actionLabel: string;
-    if (/Accepted /.test(line)) {
-      color = `${ANSI_ESCAPE}[33m`;
-      actionLabel = 'login';
-    } else if (
-      /Invalid user /.test(line) ||
-      (/Failed /.test(line) && !/invalid user/.test(line))
-    ) {
-      color = `${ANSI_ESCAPE}[31m`;
-      actionLabel = 'failed';
-    } else {
-      return;
-    }
-    user = stripControlCharacters(user);
-    sourceIp = stripControlCharacters(sourceIp);
-    const peerTag = /^[0-9.]+$/.test(sourceIp)
-      ? stripControlCharacters(await tagger.tagIp(sourceIp))
-      : '-';
-    emit(
-      `${extractSyslogTime(line)}  ${color}SSH   ${actionLabel} · ${user} · ${sourceIp} · ${peerTag}${ANSI_ESCAPE}[0m`,
-    );
-  });
+  const parsed = parseSshAuthFields(line);
+  const user = stripControlCharacters(parsed.user);
+  const sourceIp = stripControlCharacters(parsed.sourceIp);
+  const peerTag = /^[0-9.]+$/.test(sourceIp)
+    ? stripControlCharacters(await tagger.tagIp(sourceIp))
+    : '-';
+  emit(
+    `${extractSyslogTime(line)}  ${color}SSH   ${actionLabel} · ${user} · ${sourceIp} · ${peerTag}${ANSI_ESCAPE}[0m`,
+  );
 };
 
-const createFileChangeLineHandler = (
+const handleFileChangeLine = (
+  line: string,
   emit: (line: string) => void,
-): ((line: string) => void) => {
-  return (line) => {
-    // the time chars of the first field, and the rest of the line
-    // after the first space
-    const timestamp = stripControlCharacters(
-      (line.trim().split(/\s+/)[0] ?? '').slice(11, 19),
-    );
-    const spaceIndex = line.indexOf(' ');
-    const changeText = clipToMaxLength(
-      stripControlCharacters(
-        spaceIndex < 0 ? line : line.slice(spaceIndex + 1),
-      ),
-      TEXT_MAX_LENGTH,
-    );
-    emit(
-      `${timestamp}  ${ANSI_ESCAPE}[31mFILE  changed · ${changeText}${ANSI_ESCAPE}[0m`,
-    );
-  };
+): void => {
+  // the time chars of the first field, and the rest of the line
+  // after the first space
+  const timestamp = stripControlCharacters(
+    (line.trim().split(/\s+/)[0] ?? '').slice(11, 19),
+  );
+  const spaceIndex = line.indexOf(' ');
+  const changeText = clipToMaxLength(
+    stripControlCharacters(spaceIndex < 0 ? line : line.slice(spaceIndex + 1)),
+    TEXT_MAX_LENGTH,
+  );
+  emit(
+    `${timestamp}  ${ANSI_ESCAPE}[31mFILE  changed · ${changeText}${ANSI_ESCAPE}[0m`,
+  );
+};
+
+const pollLimitStats = (
+  context: ServerContext,
+  lastLimitValues: Map<string, number>,
+  emit: (line: string) => void,
+): void => {
+  const text = readIfExists(context.ratelimitStats);
+  if (text === null) {
+    return; // unreadable stats file → skip this tick
+  }
+  for (const { key, value } of parseRateLimitEntries(text)) {
+    if (!/^[0-9]+$/.test(value)) {
+      continue;
+    }
+    const delta = Number(value) - (lastLimitValues.get(key) ?? 0);
+    if (delta > 0) {
+      emit(
+        `${formatCurrentTimeOfDay()}  ${ANSI_ESCAPE}[35mLIMIT +${delta} refused · ${stripControlCharacters(key)}${ANSI_ESCAPE}[0m`,
+      );
+    }
+    lastLimitValues.set(key, Number(value));
+  }
 };
 
 const startLimitPoll = (
@@ -348,22 +371,7 @@ const startLimitPoll = (
     }
   }
   const limitTimer = setInterval(() => {
-    const text = readIfExists(context.ratelimitStats);
-    if (text === null) {
-      return; // unreadable stats file → skip this tick
-    }
-    for (const { key, value } of parseRateLimitEntries(text)) {
-      if (!/^[0-9]+$/.test(value)) {
-        continue;
-      }
-      const delta = Number(value) - (lastLimitValues.get(key) ?? 0);
-      if (delta > 0) {
-        emit(
-          `${formatCurrentTimeOfDay()}  ${ANSI_ESCAPE}[35mLIMIT +${delta} refused · ${stripControlCharacters(key)}${ANSI_ESCAPE}[0m`,
-        );
-      }
-      lastLimitValues.set(key, Number(value));
-    }
+    pollLimitStats(context, lastLimitValues, emit);
   }, LIMIT_POLL_MILLISECONDS);
   limitTimer.unref();
   return limitTimer;
@@ -399,29 +407,66 @@ const startDohPoll = (
   return dohTimer;
 };
 
+const readWireGuardShowOutput = async (
+  context: ServerContext,
+  what: string,
+): Promise<string> => {
+  try {
+    return (
+      await run([programPaths.wg, 'show', 'wg0', what], {
+        allowFail: true,
+        runner: context.dependencies.runner,
+        stderr: 'ignore', // silent probe
+      })
+    ).stdout;
+  } catch {
+    return '';
+  }
+};
+
+const pollVpnHandshakes = async (
+  context: ServerContext,
+  handshakeByPublicKey: Map<string, string>,
+  emit: (line: string) => void,
+): Promise<void> => {
+  for (const row of parseWireGuardShowRows(
+    await readWireGuardShowOutput(context, 'latest-handshakes'),
+  )) {
+    if (row.value === '') {
+      continue;
+    }
+    const publicKey = row.key;
+    const handshakeText = row.value;
+    if (
+      handshakeText !== '0' &&
+      (handshakeByPublicKey.get(publicKey) ?? '0') !== handshakeText
+    ) {
+      // every matching line prints; the part before / is the ip
+      const peerIp = stripControlCharacters(
+        parseWireGuardShowRows(
+          await readWireGuardShowOutput(context, 'allowed-ips'),
+        )
+          .filter((allowedRow) => allowedRow.key === publicKey)
+          .map((allowedRow) => allowedRow.value.split('/')[0])
+          .join('\n'),
+      );
+      emit(
+        `${formatCurrentTimeOfDay()}  ${ANSI_ESCAPE}[36mVPN   ${peerIp} handshake${ANSI_ESCAPE}[0m`,
+      );
+    }
+    handshakeByPublicKey.set(publicKey, handshakeText);
+  }
+};
+
 const startVpnPoll = async (
   context: ServerContext,
   emit: (line: string) => void,
 ): Promise<NodeJS.Timeout> => {
-  const readWireGuardShowOutput = async (what: string): Promise<string> => {
-    try {
-      return (
-        await run([programPaths.wg, 'show', 'wg0', what], {
-          allowFail: true,
-          runner: context.dependencies.runner,
-          stderr: 'ignore', // silent probe
-        })
-      ).stdout;
-    } catch {
-      return '';
-    }
-  };
-
   // the seed map: a changed timestamp string later prints as a new
   // handshake, except '0' (no handshake yet)
   const handshakeByPublicKey = new Map<string, string>();
   for (const row of parseWireGuardShowRows(
-    await readWireGuardShowOutput('latest-handshakes'),
+    await readWireGuardShowOutput(context, 'latest-handshakes'),
   )) {
     if (row.value !== '') {
       handshakeByPublicKey.set(row.key, row.value);
@@ -429,33 +474,7 @@ const startVpnPoll = async (
   }
 
   const vpnTimer = setInterval(() => {
-    void (async () => {
-      for (const row of parseWireGuardShowRows(
-        await readWireGuardShowOutput('latest-handshakes'),
-      )) {
-        if (row.value === '') {
-          continue;
-        }
-        const publicKey = row.key;
-        const handshakeText = row.value;
-        if (
-          handshakeText !== '0' &&
-          (handshakeByPublicKey.get(publicKey) ?? '0') !== handshakeText
-        ) {
-          // every matching line prints; the part before / is the ip
-          const peerIp = stripControlCharacters(
-            parseWireGuardShowRows(await readWireGuardShowOutput('allowed-ips'))
-              .filter((row) => row.key === publicKey)
-              .map((row) => row.value.split('/')[0])
-              .join('\n'),
-          );
-          emit(
-            `${formatCurrentTimeOfDay()}  ${ANSI_ESCAPE}[36mVPN   ${peerIp} handshake${ANSI_ESCAPE}[0m`,
-          );
-        }
-        handshakeByPublicKey.set(publicKey, handshakeText);
-      }
-    })();
+    void pollVpnHandshakes(context, handshakeByPublicKey, emit).catch(() => {});
   }, VPN_POLL_MILLISECONDS);
   vpnTimer.unref();
   return vpnTimer;
@@ -490,7 +509,9 @@ export const streamLiveEvents = async (
       [programPaths.tail, '-n0', '-F', `${context.caddyLogDir}/access.log`],
       {
         ...streamOptions,
-        onLine: createAccessLogLineHandler(tagger, emit),
+        onLine: createSerializedLineHandler((line) =>
+          handleAccessLogLine(line, tagger, emit),
+        ),
       },
     ),
   );
@@ -498,16 +519,19 @@ export const streamLiveEvents = async (
   // one journalctl -k -f stream feeds the three kernel-log matchers;
   // each keeps its own serialized queue so per-matcher line order is
   // unchanged
-  const kernelLines = createKernelLineHandlers(tagger, emit);
+  const firewallLine = createSerializedLineHandler((line) =>
+    handleFirewallLine(line, tagger, emit),
+  );
+  const dotLine = createDotLineHandler(tagger, emit);
   handles.push(
     stream(
       [programPaths.journalctl, '-k', '-f', '-n0', '--no-pager', '-o', 'short'],
       {
         ...streamOptions,
         onLine: (line) => {
-          kernelLines.firewallLine(line);
-          kernelLines.dotLine(line);
-          kernelLines.outboundLine(line);
+          firewallLine(line);
+          dotLine(line);
+          handleOutboundLine(line, emit);
         },
       },
     ),
@@ -532,7 +556,9 @@ export const streamLiveEvents = async (
       ],
       {
         ...streamOptions,
-        onLine: createAuthLineHandler(tagger, emit),
+        onLine: createSerializedLineHandler((line) =>
+          handleAuthLine(line, tagger, emit),
+        ),
       },
     ),
   );
@@ -543,7 +569,9 @@ export const streamLiveEvents = async (
       [programPaths.tail, '-n0', '-F', `${context.adminAuditDir}/files.log`],
       {
         ...streamOptions,
-        onLine: createFileChangeLineHandler(emit),
+        onLine: (line) => {
+          handleFileChangeLine(line, emit);
+        },
       },
     ),
   );

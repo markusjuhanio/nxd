@@ -10,12 +10,16 @@ import {
 } from '../dnsdist/stats.ts';
 import {
   type AddedProfile,
-  addProfile,
   assertProfileUnbound,
   deleteProfile,
+  generateProfileCredentials,
+  insertProfileInStore,
+  provisionAddedProfile,
 } from '../profiles/lifecycle.ts';
+import { readRequiredDomain } from '../profiles/mobileconfig.ts';
 import { userKey } from '../pure/format.ts';
 import {
+  isValidAccountId,
   isValidQpsLimit,
   isValidUserName,
   parseInt64,
@@ -25,7 +29,6 @@ import { writeStore } from '../store/publish.ts';
 import { getAccountRow } from '../store/tables/accounts.ts';
 import {
   getUserRow,
-  listProfileRows,
   listUserRows,
   setProfileStatsOff,
   setProfileThreatlogOff,
@@ -38,12 +41,9 @@ export interface AddUserResult {
   user: string;
 }
 
-// addUser — the quota and duplicate checks, then addProfile for the
-// 'default' profile, then the optional rate limit. the user/profile
-// quota and duplicate-user checks run inside addProfile's
-// transaction so the user, the profile and the checks commit
-// together; the account existence check runs outside it. the quota
-// check counts the one new profile (+1).
+// addUser — the quota and duplicate checks, then the 'default' profile
+// creation in one store transaction, then provisioning and the optional
+// rate limit.
 export const addUser = async (
   ctx: ServerContext,
   account: string,
@@ -61,18 +61,22 @@ export const addUser = async (
     throw new NxdError('invalid', 'limit must be a number');
   }
 
-  // only the account existence is checked here; the quota and
-  // duplicate checks run inside addProfile's transaction through the
-  // checks hook below.
+  // check account existence upfront so an unknown account does not
+  // create an empty store file on disk.
   const accountRow = readAccountRow(ctx, account);
   if (accountRow === null) {
     throw new NxdError('not-found', `unknown account: ${account}`);
   }
+  if (!isValidAccountId(account)) {
+    throw new NxdError('invalid', 'use only a-z and 0-9 in names');
+  }
 
-  // an addProfile failure propagates and addUser stops before the
-  // limit write.
-  const first = await addProfile(ctx, account, name, 'default', {
-    checks: (database) => {
+  const domain = readRequiredDomain(ctx);
+  const { downloadPath, sniHost } = generateProfileCredentials(domain);
+
+  await writeStore(
+    ctx,
+    (database) => {
       const row = getAccountRow(database, account);
       if (row === null) {
         throw new NxdError('not-found', `unknown account: ${account}`);
@@ -89,25 +93,28 @@ export const addUser = async (
         );
       }
 
-      const profileCount = listProfileRows(database, account).length;
-      const parsedMaxProfiles = parseInt64(row.maxProfiles);
-      if (
-        parsedMaxProfiles === null ||
-        BigInt(profileCount) + 1n > parsedMaxProfiles
-      ) {
-        throw new NxdError(
-          'limit',
-          `profile limit reached for ${account} (${profileCount}/${row.maxProfiles})`,
-        );
-      }
-
       if (getUserRow(database, account, name) !== null) {
         throw new NxdError(
           'conflict',
           `user already exists: ${userKey(account, name)}`,
         );
       }
+
+      return insertProfileInStore(database, account, name, 'default', {
+        downloadPath,
+        sniHost,
+      });
     },
+    { audit: `add-profile ${userKey(account, name)} default` },
+  );
+
+  const first = await provisionAddedProfile(ctx, {
+    account,
+    domain,
+    downloadPath,
+    profile: 'default',
+    sniHost,
+    user: name,
   });
 
   // an empty or zero qps writes no limit.
