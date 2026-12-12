@@ -462,14 +462,15 @@
     }
 
     .legal-list summary::after {
-      content: "+";
+      content: "›";
       color: var(--muted);
-      font-size: 18px;
-      font-weight: 400
+      font-size: 20px;
+      font-weight: 400;
+      transition: transform .2s
     }
 
     .legal-list details[open] summary::after {
-      content: "−"
+      transform: rotate(90deg)
     }
 
     .legal-body {
