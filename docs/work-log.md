@@ -1,3 +1,39 @@
+## [2026-12-12 10:09] [nxd] [main] boring-code cleanup 13-3 — server/ deploy engine
+
+**Objective & Rationale**: owner request — implement roadmap item 13-3 (`server/` deploy engine boring-code cleanup) across `server/deploy.ts`, `server/deploy-scan.ts`, and `server/deploy-apply.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [boring-code-task-3-deploy.md](file:///Users/markus/.gemini/antigravity/brain/eb2a3a36-5e65-4cf3-bc99-2e6bddc0405e/boring-code-task-3-deploy.md) — Complexity 6/10, Plan review: 2 rounds (no findings), owner approved.
+- Remove `process.chdir(ctx.repoDir)`, centralize `NXD_DEPLOY_REEXEC`, pass explicit `cwd: ctx.repoDir` to all `git` commands, and flatten deep nesting and duplicate walks.
+
+**Walkthrough Summary**:
+- `server/deploy.ts`: replaced `process.chdir(ctx.repoDir)` with `verifyRepoDir(ctx.repoDir, io)` (`statSync`), centralized `isReexec = Boolean(process.env[REEXEC_ENV_KEY])`, and passed `actions` and `scan.changedRows` directly.
+- `server/deploy-scan.ts`: exported `REEXEC_ENV_KEY`, replaced recursive `walkSuffix` with iterative non-symlink-following `walkEntries`, passed `cwd: ctx.repoDir` to all 7 `git` calls, tightened `scanFileRow` `catch` to `ENOENT`/`EISDIR`, and flattened `scanDirRow`, `staleLinkList`, `badLines`, and `scanChanges`.
+- `server/deploy-apply.ts`: removed `MergedActions` and `walkPrevFiles`, flattened `preflight` and `copyChanges` (`missingAncestorDirs`, `copyDirRow`, `copyFileRow`), extracted `systemdActionsFor`, `buildPostActionCommand`, and `runSinglePostAction`.
+- Updated `tests/server/deploy.test.ts` (assert `process.cwd()` unchanged, `repo directory unavailable`, non-directory repo, explicit `cwd`, and `none` in `pending`), `docs/ki/server/04-operations-and-deploy.md`, and `docs/plans/roadmap.md`.
+
+**Evidence**:
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check server/ tests/server/deploy.test.ts`, and `npm test` (810/810 passing, including `tests/server/deploy.test.ts` 74/74).
+- Verified: independent change review (`full-review` profile) — round 1 had 2 findings (1 medium, 1 style), round 2 had 1 medium finding, round 3 returned `no findings` (`.agents/reports/verification-findings.md`).
+
+**Execution Rules**: server deploy on `mini` may wait until `13-1..13-5` finish.
+
+**Current Status / TODOs**:
+- [x] plan approval, implement 13-3, local checks, independent change review, commit + push
+- [ ] owner deploy + health check on `mini` when convenient
+
+**Blockers**: None
+
+**Files Modified**: server/deploy.ts, server/deploy-scan.ts, server/deploy-apply.ts, tests/server/deploy.test.ts, docs/ki/server/04-operations-and-deploy.md, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/.gemini/antigravity/brain/eb2a3a36-5e65-4cf3-bc99-2e6bddc0405e/boring-code-task-3-deploy.md
+**Git Context**: base `772d14e`
+**Cycle**: Started 2026-12-12 10:00; Finished -; Plan rounds 2; Change rounds 3; Owner steps 0/0
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-12 09:41] [nxd] [main] boring-code cleanup 13-2 — commands/
 
 **Objective & Rationale**: owner request — implement roadmap item 13-2 (`commands/` boring-code cleanup) across 14 CLI command files with zero behavior change.
@@ -20,7 +56,7 @@
 
 **Current Status / TODOs**:
 - [x] plan approval, implement 13-2, add tests, update docs, local checks, independent change review
-- [ ] commit + push (pending owner approval)
+- [x] commit + push (`772d14e`)
 - [ ] owner deploy + health check on `mini` when convenient
 
 **Blockers**: None
@@ -31,7 +67,7 @@
 **Cycle**: Started 2026-12-12 09:30; Finished -; Plan rounds 1; Change rounds 2; Owner steps 0/0
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
+**Pushed**: Yes (772d14e)
 **Deployed**: No
 **Status**: In progress
 

@@ -68,7 +68,7 @@ interface Fixture {
 
 const cwd = process.cwd();
 afterEach(() => {
-  process.chdir(cwd);
+  assert.equal(process.cwd(), cwd);
 });
 
 // A manifest whose dir rows mirror repo trees and whose single file row
@@ -1604,8 +1604,63 @@ void test('missing repo clone fails with a message on stderr', async () => {
   f.ctx.repoDir = join(f.dir, 'no-such-repo');
   const r = await runDeploy(f, ['status']);
   assert.equal(r.code, 1);
-  // `cd || exit 1` still printed the shell's cd diagnostic
-  assert.ok(r.err.includes('chdir'));
+  assert.ok(r.err.includes('repo directory unavailable'));
+});
+
+void test('non-directory repo path fails with a message on stderr', async () => {
+  const f = fixture();
+  const fileRepo = join(f.dir, 'repo-file');
+  writeFileSync(fileRepo, 'not a dir\n');
+  f.ctx.repoDir = fileRepo;
+  const r = await runDeploy(f, ['status']);
+  assert.equal(r.code, 1);
+  assert.equal(r.err, `repo path is not a directory: ${fileRepo}\n`);
+});
+
+void test('git commands receive explicit cwd without changing process cwd', async () => {
+  const f = fixture();
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0);
+  const gitCalls = f.calls.filter((c) => c.argv[0] === programPaths.git);
+  assert.ok(gitCalls.length > 0);
+  for (const call of gitCalls) {
+    assert.equal(call.options.cwd, f.ctx.repoDir);
+  }
+  assert.equal(process.cwd(), cwd);
+});
+
+void test('a none line in pending throws unknown post-action: none', async () => {
+  const f = fixture();
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(pendingPath(f), 'none\n');
+  const { err, io, out } = makeIo();
+  io.stdin = inText('y\n');
+  await assert.rejects(
+    async () => {
+      const prev = process.env.NXD_DEPLOY_REEXEC;
+      process.env.NXD_DEPLOY_REEXEC = '1';
+      try {
+        await main(f.ctx, ['apply'], io);
+      } finally {
+        if (prev === undefined) {
+          delete process.env.NXD_DEPLOY_REEXEC;
+        } else {
+          process.env.NXD_DEPLOY_REEXEC = prev;
+        }
+      }
+    },
+    (error: unknown) => {
+      assert.ok(error instanceof NxdError);
+      assert.equal(error.message, 'unknown post-action: none');
+      return true;
+    },
+  );
+  assert.equal(stderrText(err), '');
+  assert.ok(
+    stdoutText(out).includes(
+      'pending actions recorded — the next deploy retries them\n',
+    ),
+  );
 });
 
 void test('git fetch failure', async () => {

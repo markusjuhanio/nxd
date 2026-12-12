@@ -2,6 +2,8 @@
 // validation, the change scan and the phases up to the (y/n) gate.
 // deploy-apply.ts holds the apply phases; deploy.ts orchestrates.
 
+import type { Dirent } from 'node:fs';
+
 import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
@@ -13,6 +15,8 @@ import { programPaths } from '../core/runtime/bin.ts';
 import { confirm } from '../core/runtime/cli.ts';
 import { exitCodeForChildResult, run } from '../core/runtime/exec.ts';
 import { atomicWrite, readIfExists } from '../core/runtime/fsx.ts';
+
+export const REEXEC_ENV_KEY = 'NXD_DEPLOY_REEXEC';
 
 export interface LinkRow {
   linkPath: string;
@@ -153,22 +157,29 @@ const pendingLinks = (rows: LinkRow[]): PendingLink[] => {
   return out;
 };
 
-// every non-directory entry under root whose name ends with the
-// suffix (files and symlinks alike); a missing root yields [].
-export const walkSuffix = (root: string, suffix: string): string[] => {
+// every non-directory entry under root matching `include`; a missing root yields [].
+export const walkEntries = (
+  root: string,
+  include: (entry: Dirent) => boolean,
+): string[] => {
+  if (!existsSync(root)) {
+    return [];
+  }
   const found: string[] = [];
-  const rec = (dir: string): void => {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, e.name);
-      if (e.isDirectory()) {
-        rec(p);
-      } else if (e.name.endsWith(suffix)) {
-        found.push(p);
-      }
-    }
-  };
-  if (existsSync(root)) {
-    rec(root);
+  const pending = [root];
+  while (pending.length > 0) {
+    const dir = pending.pop() ?? '';
+    const entries = readdirSync(dir, { withFileTypes: true });
+    pending.push(
+      ...entries
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => join(dir, entry.name)),
+    );
+    found.push(
+      ...entries
+        .filter((entry) => !entry.isDirectory() && include(entry))
+        .map((entry) => join(dir, entry.name)),
+    );
   }
   return found;
 };
@@ -210,11 +221,12 @@ const scanDirRow = async (
       continue;
     }
     changed = true;
-    if (line.startsWith('*deleting')) {
-      const p = deletionPath(line);
-      if (p !== '') {
-        removals.push(`${row.serverPath}${p}`);
-      }
+    if (!line.startsWith('*deleting')) {
+      continue;
+    }
+    const removedPath = deletionPath(line);
+    if (removedPath !== '') {
+      removals.push(`${row.serverPath}${removedPath}`);
     }
   }
   return { changed, removals };
@@ -234,8 +246,12 @@ const scanFileRow = async (
     same = readFileSync(`${ctx.repoDir}/${row.repoPath}`).equals(
       readFileSync(row.serverPath),
     );
-  } catch {
-    /* a missing/unreadable side counts as differ — same stays false */
+  } catch (err) {
+    const code = err instanceof Error && 'code' in err ? err.code : undefined;
+    if (code !== 'ENOENT' && code !== 'EISDIR') {
+      throw err;
+    }
+    // a missing or directory-backed side counts as differ — same stays false
   }
   if (!same) {
     return true;
@@ -257,23 +273,24 @@ const staleLinkList = (
   linkPaths: ReadonlySet<string>,
 ): string[] => {
   const prefix = `${dirname(ctx.repoDir)}/`;
+  const candidates = [ctx.binDir, ctx.sbinDir].flatMap((dir) =>
+    readdirSync(dir, { withFileTypes: true }).map((entry) => ({ dir, entry })),
+  );
   const stale: string[] = [];
-  for (const dir of [ctx.binDir, ctx.sbinDir]) {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      if (!e.isSymbolicLink()) {
-        continue;
-      }
-      const p = join(dir, e.name);
-      let target: string;
-      try {
-        target = readlinkSync(p);
-      } catch {
-        continue;
-      }
+  for (const { dir, entry } of candidates) {
+    if (!entry.isSymbolicLink()) {
+      continue;
+    }
+    const linkPath = join(dir, entry.name);
+    let target: string;
+    try {
+      target = readlinkSync(linkPath);
+    } catch {
+      continue;
+    }
 
-      if (target.startsWith(prefix) && !linkPaths.has(p)) {
-        stale.push(p);
-      }
+    if (target.startsWith(prefix) && !linkPaths.has(linkPath)) {
+      stale.push(linkPath);
     }
   }
   return stale.sort();
@@ -284,11 +301,12 @@ export const badLines = (text: string, re: RegExp): string[] => {
   const lines = splitOutputLines(text);
   const bad: string[] = [];
   for (const [i, line] of lines.entries()) {
-    if (!re.test(line)) {
-      bad.push(`${i + 1}:${line}`);
-      if (bad.length === 3) {
-        break;
-      }
+    if (re.test(line)) {
+      continue;
+    }
+    bad.push(`${i + 1}:${line}`);
+    if (bad.length === 3) {
+      break;
     }
   }
   return bad;
@@ -305,6 +323,7 @@ export const fetchAndCheckout = async (
   }
   try {
     await run([programPaths.git, 'fetch', '-q'], {
+      cwd: ctx.repoDir,
       runner: ctx.dependencies.runner,
       stdout: 'inherit',
     });
@@ -315,11 +334,13 @@ export const fetchAndCheckout = async (
   if (mode === 'apply' || mode === 'dry-run') {
     try {
       await run([programPaths.git, 'checkout', '-q', 'main'], {
+        cwd: ctx.repoDir,
         runner: ctx.dependencies.runner,
         stdout: 'inherit',
       });
 
       await run([programPaths.git, 'merge', '-q', '--ff-only', 'origin/main'], {
+        cwd: ctx.repoDir,
         runner: ctx.dependencies.runner,
         stdout: 'inherit',
       });
@@ -338,6 +359,7 @@ export const fetchAndCheckout = async (
   }
   try {
     await run([programPaths.git, 'checkout', '-q', mode], {
+      cwd: ctx.repoDir,
       runner: ctx.dependencies.runner,
       stdout: 'inherit',
     });
@@ -358,25 +380,22 @@ export const reexecCheckout = async (
   io: CommandStreams,
   args: string[],
   mode: string,
+  isReexec: boolean,
 ): Promise<number | null> => {
-  if (process.env.NXD_DEPLOY_REEXEC || mode === 'status') {
+  if (isReexec || mode === 'status') {
     return null;
   }
-  const tsPath = `${ctx.repoDir}/server/deploy.ts`;
-  const dnsTsPath = `${ctx.repoDir}/dns/deploy.ts`;
-  let argv: string[] | null = null;
-  if (existsSync(tsPath)) {
-    argv = [process.execPath, tsPath, ...args];
-  } else if (existsSync(dnsTsPath)) {
-    argv = [process.execPath, dnsTsPath, ...args];
-  }
-  if (argv === null) {
+  const scriptPath = [
+    `${ctx.repoDir}/server/deploy.ts`,
+    `${ctx.repoDir}/dns/deploy.ts`,
+  ].find((candidate) => existsSync(candidate));
+  if (scriptPath === undefined) {
     io.stderr.write('no deploy script in checkout\n');
     return 1;
   }
-  const r = await run(argv, {
+  const r = await run([process.execPath, scriptPath, ...args], {
     allowFail: true,
-    env: { NXD_DEPLOY_REEXEC: '1' },
+    env: { [REEXEC_ENV_KEY]: '1' },
     runner: ctx.dependencies.runner,
     stderr: 'inherit',
     stdin: 'inherit',
@@ -390,6 +409,7 @@ export const reexecCheckout = async (
 const tagsAt = async (ctx: ServerContext, rev: string): Promise<string> => {
   const t = await run([programPaths.git, 'tag', '--points-at', rev], {
     allowFail: true,
+    cwd: ctx.repoDir,
     runner: ctx.dependencies.runner,
     stderr: 'ignore',
   });
@@ -408,6 +428,7 @@ export const printStatusHeader = async (
   lastPath: string,
 ): Promise<string> => {
   const head = await run([programPaths.git, 'rev-parse', '--short', 'HEAD'], {
+    cwd: ctx.repoDir,
     runner: ctx.dependencies.runner,
   });
   const headId = head.stdout.trim();
@@ -425,6 +446,7 @@ export const printStatusHeader = async (
       [programPaths.git, 'log', '--oneline', `${last}..${headId}`],
       {
         allowFail: true,
+        cwd: ctx.repoDir,
         runner: ctx.dependencies.runner,
         stderr: 'ignore',
       },
@@ -482,14 +504,13 @@ export const scanChanges = async (
   const changedRows: ManifestRow[] = [];
   const removals: string[] = [];
   for (const row of manifestRows) {
-    if (row.mode === 'dir') {
-      const d = await scanDirRow(ctx, row);
-      if (d.changed) {
-        changedRows.push(row);
-        removals.push(...d.removals);
-      }
-    } else if (await scanFileRow(ctx, row)) {
+    const result =
+      row.mode === 'dir'
+        ? await scanDirRow(ctx, row)
+        : { changed: await scanFileRow(ctx, row), removals: [] };
+    if (result.changed) {
       changedRows.push(row);
+      removals.push(...result.removals);
     }
   }
 

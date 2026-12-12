@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 // deploy.ts — sync the repo clone to the server, validate, restart only
@@ -44,9 +44,24 @@ import {
   printDiff,
   printStatusHeader,
   readPending,
+  REEXEC_ENV_KEY,
   reexecCheckout,
   scanChanges,
 } from './deploy-scan.ts';
+
+const verifyRepoDir = (repoDir: string, io: CommandStreams): boolean => {
+  try {
+    if (statSync(repoDir).isDirectory()) {
+      return true;
+    }
+    io.stderr.write(`repo path is not a directory: ${repoDir}\n`);
+    return false;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    io.stderr.write(`repo directory unavailable (${repoDir}): ${message}\n`);
+    return false;
+  }
+};
 
 export const main = async (
   ctx: ServerContext,
@@ -60,10 +75,11 @@ export const main = async (
   // non-status modes hold a pid lock for the whole run; the re-exec'd
   // child skips it because the parent already holds it while awaiting
   // the child
+  const isReexec = Boolean(process.env[REEXEC_ENV_KEY]);
   let releaseLock: (() => void) | undefined;
   try {
     mkdirSync(ctx.deployStateDir, { recursive: true });
-    if (mode !== 'status' && !process.env.NXD_DEPLOY_REEXEC) {
+    if (mode !== 'status' && !isReexec) {
       releaseLock = await acquireFileLock(
         ctx,
         join(ctx.deployStateDir, 'deploy.lock'),
@@ -71,11 +87,7 @@ export const main = async (
       );
     }
 
-    try {
-      process.chdir(ctx.repoDir);
-    } catch (err) {
-      // print the chdir failure before exiting
-      io.stderr.write(`${(err as Error).message}\n`);
+    if (!verifyRepoDir(ctx.repoDir, io)) {
       return 1;
     }
 
@@ -84,7 +96,7 @@ export const main = async (
       return fetchCode;
     }
 
-    const reexecCode = await reexecCheckout(ctx, io, args, mode);
+    const reexecCode = await reexecCheckout(ctx, io, args, mode, isReexec);
     if (reexecCode !== null) {
       return reexecCode;
     }
@@ -121,7 +133,7 @@ export const main = async (
 
     snapshotPrev(prevDir);
 
-    const { actions, touched } = recordPendingActions(
+    const actions = recordPendingActions(
       pendingPath,
       scan.changedRows,
       pending.lines,
@@ -132,7 +144,13 @@ export const main = async (
       return copied;
     }
 
-    const gateCode = await linterGate(ctx, io, prevDir, copied.added, touched);
+    const gateCode = await linterGate(
+      ctx,
+      io,
+      prevDir,
+      copied.added,
+      scan.changedRows,
+    );
     if (gateCode !== null) {
       return gateCode;
     }
