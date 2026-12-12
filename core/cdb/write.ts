@@ -52,6 +52,22 @@ export const hashCdbKey = (key: Uint8Array): number => {
   return hash;
 };
 
+const insertHashSlot = (
+  tableSlots: CdbHashSlot[],
+  hash: number,
+  position: number,
+): void => {
+  const start = (hash >>> 8) % tableSlots.length;
+  for (let probeIndex = 0; probeIndex < tableSlots.length; probeIndex++) {
+    const slot = tableSlots[(start + probeIndex) % tableSlots.length];
+    if (slot.position === 0) {
+      slot.hash = hash;
+      slot.position = position;
+      return;
+    }
+  }
+};
+
 export const buildCdbImage = (entries: readonly CdbEntry[]): Buffer => {
   const seen = new Set<string>();
   let recordPosition = HEADER_SIZE;
@@ -98,16 +114,11 @@ export const buildCdbImage = (entries: readonly CdbEntry[]): Buffer => {
 
   // fill the tables by linear probing
   for (const record of records) {
-    const tableSlots = hashTables[record.hash % TABLES];
-    const start = (record.hash >>> 8) % tableSlots.length;
-    for (let probeIndex = 0; probeIndex < tableSlots.length; probeIndex++) {
-      const slot = tableSlots[(start + probeIndex) % tableSlots.length];
-      if (slot.position === 0) {
-        slot.hash = record.hash;
-        slot.position = record.position;
-        break;
-      }
-    }
+    insertHashSlot(
+      hashTables[record.hash % TABLES],
+      record.hash,
+      record.position,
+    );
   }
 
   // lay the tables out after the records
@@ -144,6 +155,155 @@ export const buildCdbImage = (entries: readonly CdbEntry[]): Buffer => {
   return image;
 };
 
+const createChunkedWriter = (fileDescriptor: number) => {
+  const writeChunk = Buffer.allocUnsafe(1 << 20);
+  let chunkBytesUsed = 0;
+
+  const flushChunk = (): void => {
+    if (chunkBytesUsed > 0) {
+      writeSync(fileDescriptor, writeChunk, 0, chunkBytesUsed);
+      chunkBytesUsed = 0;
+    }
+  };
+
+  const appendBytes = (bytes: Uint8Array): void => {
+    if (bytes.length > writeChunk.length) {
+      flushChunk();
+      writeSync(fileDescriptor, bytes, 0, bytes.length);
+      return;
+    }
+    if (chunkBytesUsed + bytes.length > writeChunk.length) {
+      flushChunk();
+    }
+    writeChunk.set(bytes, chunkBytesUsed);
+    chunkBytesUsed += bytes.length;
+  };
+
+  return { appendBytes, flushChunk };
+};
+
+const growUint32Array = (
+  current: Uint32Array<ArrayBuffer>,
+): Uint32Array<ArrayBuffer> => {
+  const next = new Uint32Array(current.length * 2);
+  next.set(current);
+  return next;
+};
+
+const streamCdbRecords = (
+  fileDescriptor: number,
+  entries: Iterable<CdbEntry>,
+) => {
+  let filePosition = HEADER_SIZE;
+  let recordCount = 0;
+  let recordHashes = new Uint32Array(1 << 16);
+  let recordPositions = new Uint32Array(1 << 16);
+  const tableBuckets: number[][] = Array.from({ length: TABLES }, () => []);
+  const { appendBytes, flushChunk } = createChunkedWriter(fileDescriptor);
+
+  for (const { key, value } of entries) {
+    if (key.length === 0) {
+      throw new NxdError('invalid', 'cdb: empty key');
+    }
+    if (filePosition + 8 + key.length + value.length > 0xffffffff) {
+      throw new NxdError('limit', 'cdb: file exceeds 4 GiB');
+    }
+    if (recordCount === recordHashes.length) {
+      recordHashes = growUint32Array(recordHashes);
+      recordPositions = growUint32Array(recordPositions);
+    }
+    const keyHash = hashCdbKey(key);
+    const recordHeader = Buffer.allocUnsafe(8);
+    recordHeader.writeUInt32LE(key.length, 0);
+    recordHeader.writeUInt32LE(value.length, 4);
+    appendBytes(recordHeader);
+    appendBytes(key);
+    appendBytes(value);
+    recordHashes[recordCount] = keyHash;
+    recordPositions[recordCount] = filePosition;
+    tableBuckets[keyHash % TABLES].push(recordCount);
+    filePosition += 8 + key.length + value.length;
+    recordCount++;
+  }
+  flushChunk();
+
+  return { filePosition, recordHashes, recordPositions, tableBuckets };
+};
+
+const buildHashTableBuffer = (
+  bucketRecordIndexes: readonly number[],
+  recordHashes: Uint32Array,
+  recordPositions: Uint32Array,
+  tableSlotCount: number,
+): Buffer => {
+  const table = Buffer.alloc(tableSlotCount * 8);
+  for (const recordIndex of bucketRecordIndexes) {
+    const keyHash = recordHashes[recordIndex];
+    let slot = (keyHash >>> 8) % tableSlotCount;
+    while (table.readUInt32LE(slot * 8 + 4) !== 0) {
+      slot = (slot + 1) % tableSlotCount;
+    }
+    const slotOffset = slot * 8;
+    table.writeUInt32LE(keyHash, slotOffset);
+    table.writeUInt32LE(recordPositions[recordIndex], slotOffset + 4);
+  }
+  return table;
+};
+
+const writeCdbStreamBody = (
+  fileDescriptor: number,
+  entries: Iterable<CdbEntry>,
+): void => {
+  // reserve the header — written non-positionally so the fd offset
+  // advances past it; the real header replaces it with a positional
+  // write at the end (positional writes leave the offset alone)
+  writeSync(fileDescriptor, Buffer.alloc(HEADER_SIZE));
+
+  const {
+    filePosition: initialPosition,
+    recordHashes,
+    recordPositions,
+    tableBuckets,
+  } = streamCdbRecords(fileDescriptor, entries);
+  let filePosition = initialPosition;
+
+  // write one table per bucket and collect the header entries
+  const header = Buffer.alloc(HEADER_SIZE);
+  for (let tableIndex = 0; tableIndex < TABLES; tableIndex++) {
+    const bucketRecordIndexes = tableBuckets[tableIndex];
+    const tableSlotCount = Math.max(
+      MIN_TABLE_SLOTS,
+      bucketRecordIndexes.length * SLOTS_PER_RECORD,
+    );
+    if (filePosition + tableSlotCount * 8 > 0xffffffff) {
+      throw new NxdError('limit', 'cdb: file exceeds 4 GiB');
+    }
+
+    header.writeUInt32LE(filePosition, tableIndex * 8);
+    header.writeUInt32LE(tableSlotCount, tableIndex * 8 + 4);
+
+    const table = buildHashTableBuffer(
+      bucketRecordIndexes,
+      recordHashes,
+      recordPositions,
+      tableSlotCount,
+    );
+    writeSync(fileDescriptor, table, 0, table.length);
+    filePosition += table.length;
+  }
+
+  // seek back and write the real header over the reserved bytes
+  writeSync(fileDescriptor, header, 0, HEADER_SIZE, 0);
+};
+
+const unlinkQuietly = (path: string): void => {
+  try {
+    unlinkSync(path);
+  } catch {
+    // already gone
+  }
+};
+
 // streaming version for the bundle generator: blocklist.cdb holds
 // ~3 million records — too many for one Buffer plus the entry copies.
 // records stream to the file in chunks while (key hash, record
@@ -172,114 +332,13 @@ export const writeCdbImageStream = (
     }
   };
   try {
-    // reserve the header — written non-positionally so the fd offset
-    // advances past it; the real header replaces it with a positional
-    // write at the end (positional writes leave the offset alone)
-    writeSync(fileDescriptor, Buffer.alloc(HEADER_SIZE));
-
-    let filePosition = HEADER_SIZE;
-    let recordCount = 0;
-    let arrayCapacity = 1 << 16;
-    let recordHashes = new Uint32Array(arrayCapacity);
-    let recordPositions = new Uint32Array(arrayCapacity);
-    const tableBuckets: number[][] = Array.from({ length: TABLES }, () => []);
-    const writeChunk = Buffer.allocUnsafe(1 << 20);
-    let chunkBytesUsed = 0;
-    const flushChunk = (): void => {
-      if (chunkBytesUsed > 0) {
-        writeSync(fileDescriptor, writeChunk, 0, chunkBytesUsed);
-        chunkBytesUsed = 0;
-      }
-    };
-    const appendBytes = (bytes: Uint8Array): void => {
-      if (bytes.length > writeChunk.length) {
-        flushChunk();
-        writeSync(fileDescriptor, bytes, 0, bytes.length);
-        return;
-      }
-      if (chunkBytesUsed + bytes.length > writeChunk.length) {
-        flushChunk();
-      }
-      writeChunk.set(bytes, chunkBytesUsed);
-      chunkBytesUsed += bytes.length;
-    };
-    for (const { key, value } of entries) {
-      if (key.length === 0) {
-        throw new NxdError('invalid', 'cdb: empty key');
-      }
-      if (filePosition + 8 + key.length + value.length > 0xffffffff) {
-        throw new NxdError('limit', 'cdb: file exceeds 4 GiB');
-      }
-      if (recordCount === arrayCapacity) {
-        arrayCapacity *= 2;
-        const next = new Uint32Array(arrayCapacity);
-        next.set(recordHashes);
-        recordHashes = next;
-        const nextPositions = new Uint32Array(arrayCapacity);
-        nextPositions.set(recordPositions);
-        recordPositions = nextPositions;
-      }
-      const keyHash = hashCdbKey(key);
-      const recordHeader = Buffer.allocUnsafe(8);
-      recordHeader.writeUInt32LE(key.length, 0);
-      recordHeader.writeUInt32LE(value.length, 4);
-      appendBytes(recordHeader);
-      appendBytes(key);
-      appendBytes(value);
-      recordHashes[recordCount] = keyHash;
-      recordPositions[recordCount] = filePosition;
-      tableBuckets[keyHash % TABLES].push(recordCount);
-      filePosition += 8 + key.length + value.length;
-      recordCount++;
-    }
-    flushChunk();
-
-    // write one table per bucket and collect the header entries
-    const header = Buffer.alloc(HEADER_SIZE);
-    for (let tableIndex = 0; tableIndex < TABLES; tableIndex++) {
-      const bucketRecordIndexes = tableBuckets[tableIndex];
-      const tableSlotCount = Math.max(
-        MIN_TABLE_SLOTS,
-        bucketRecordIndexes.length * SLOTS_PER_RECORD,
-      );
-      if (filePosition + tableSlotCount * 8 > 0xffffffff) {
-        throw new NxdError('limit', 'cdb: file exceeds 4 GiB');
-      }
-
-      header.writeUInt32LE(filePosition, tableIndex * 8);
-      header.writeUInt32LE(tableSlotCount, tableIndex * 8 + 4);
-
-      const table = Buffer.alloc(tableSlotCount * 8);
-      for (const recordIndex of bucketRecordIndexes) {
-        const keyHash = recordHashes[recordIndex];
-        let slot = (keyHash >>> 8) % tableSlotCount;
-        for (;;) {
-          const slotOffset = slot * 8;
-          if (table.readUInt32LE(slotOffset + 4) === 0) {
-            table.writeUInt32LE(keyHash, slotOffset);
-            table.writeUInt32LE(recordPositions[recordIndex], slotOffset + 4);
-            break;
-          }
-          slot = (slot + 1) % tableSlotCount;
-        }
-      }
-
-      writeSync(fileDescriptor, table, 0, table.length);
-      filePosition += table.length;
-    }
-
-    // seek back and write the real header over the reserved bytes
-    writeSync(fileDescriptor, header, 0, HEADER_SIZE, 0);
+    writeCdbStreamBody(fileDescriptor, entries);
     closeFile();
     chmodSync(temporaryPath, mode);
     renameSync(temporaryPath, path);
   } catch (error) {
     closeFile();
-    try {
-      unlinkSync(temporaryPath);
-    } catch {
-      // already gone
-    }
+    unlinkQuietly(temporaryPath);
     throw error;
   }
 };

@@ -66,6 +66,32 @@ export interface ListUpdateResult {
   rows: ListUpdateRow[];
 }
 
+const extractListLineCandidate = (rawLine: string): string | null => {
+  const line = rawLine.trim();
+  if (
+    line === '' ||
+    line.startsWith('!') ||
+    line.startsWith('#') ||
+    line.startsWith(';') ||
+    line.startsWith('[') ||
+    line.startsWith('@@')
+  ) {
+    return null;
+  }
+  if (line.startsWith('||')) {
+    const terminatorIndex = line.indexOf('^', 2);
+    // parseListLine emits no rule for a || line without the ^ terminator.
+    // counting it here would pass the health guards while the generator
+    // emits nothing for the list.
+    return terminatorIndex === -1 ? null : line.slice(2, terminatorIndex);
+  }
+  const fields = line.split(/\s+/);
+  if (/^[0-9a-fA-F.:]+$/.test(fields[0] ?? '') && fields.length > 1) {
+    return fields[1] ?? '';
+  }
+  return fields[0] ?? '';
+};
+
 // a health signal only: a line counts when it carries a blockable name. an
 // adblock `||name^` entry counts (a `||` line without `^` is dropped like
 // parseListLine does, and @@ exceptions are excluded), a hosts `ip name` pair
@@ -74,38 +100,8 @@ export interface ListUpdateResult {
 export const countListNames = (text: string): number => {
   let count = 0;
   for (const rawLine of text.split('\n')) {
-    const line = rawLine.trim();
-    if (
-      line === '' ||
-      line.startsWith('!') ||
-      line.startsWith('#') ||
-      line.startsWith(';') ||
-      line.startsWith('[') ||
-      line.startsWith('@@')
-    ) {
-      continue;
-    }
-
-    let name: string;
-    if (line.startsWith('||')) {
-      const terminatorIndex = line.indexOf('^', 2);
-      // parseListLine emits no rule for a || line without the ^ terminator.
-      // counting it here would pass the health guards while the generator
-      // emits nothing for the list.
-      if (terminatorIndex === -1) {
-        continue;
-      }
-      name = line.slice(2, terminatorIndex);
-    } else {
-      const fields = line.split(/\s+/);
-      if (/^[0-9a-fA-F.:]+$/.test(fields[0] ?? '') && fields.length > 1) {
-        name = fields[1] ?? '';
-      } else {
-        name = fields[0] ?? '';
-      }
-    }
-
-    if (isValidDomainName(name)) {
+    const candidate = extractListLineCandidate(rawLine);
+    if (candidate !== null && isValidDomainName(candidate)) {
       count++;
     }
   }
@@ -224,6 +220,74 @@ const readLocalListFile = (
   return readIfExists(localPath);
 };
 
+const fetchOneListSource = async (
+  context: ServerContext,
+  fetcher: ListFetch,
+  maximumBytes: number,
+  url: string,
+): Promise<{ error: string } | { listText: string }> => {
+  if (url.startsWith('file://')) {
+    const listText = readLocalListFile(context, url);
+    return listText === null
+      ? { error: 'local file unreadable' }
+      : { listText };
+  }
+  try {
+    const response = await fetchListWithRedirects(fetcher, url);
+    if (!response.ok) {
+      return { error: `http ${response.status}` };
+    }
+    if (response.url !== undefined && !response.url.startsWith('https:')) {
+      // a fake can still report a URL the hop loop never fetched; apply
+      // the same refusal as a plaintext hop.
+      return { error: 'insecure redirect' };
+    }
+    return { listText: await readListBody(response, maximumBytes) };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+};
+
+const validateFetchedList = (
+  listText: string,
+  isLocalList: boolean,
+  previousNameCount: number,
+): { error: string } | { listText: string; nameCount: number } => {
+  const nameCount = countListNames(listText);
+  if (nameCount === 0 && !isLocalList) {
+    return { error: 'no names in list' };
+  }
+  if (
+    !isLocalList &&
+    previousNameCount > 0 &&
+    nameCount * 3 < previousNameCount
+  ) {
+    return { error: `list shrunk ${previousNameCount} → ${nameCount}` };
+  }
+  return { listText, nameCount };
+};
+
+const sweepOrphanListFiles = (
+  listsDir: string,
+  sourceRows: readonly { url: string }[],
+): void => {
+  // orphan sweep: a *.txt whose URL left the table goes away. the URL → file
+  // name mapping is a pure function, so every wanted name is derivable.
+  const wantedFileNames = new Set(
+    sourceRows.map((row) => buildListFileName(row.url)),
+  );
+  for (const fileName of readdirSync(listsDir)) {
+    if (!fileName.endsWith('.txt') || wantedFileNames.has(fileName)) {
+      continue;
+    }
+    try {
+      unlinkSync(join(listsDir, fileName));
+    } catch {
+      // leave it; the next run retries.
+    }
+  }
+};
+
 export const updateLists = async (
   context: ServerContext,
 ): Promise<ListUpdateResult> => {
@@ -264,62 +328,35 @@ export const updateLists = async (
     { lastError: string; lastOk: string; nameCount: number }
   >();
   for (const row of sourceRows) {
-    let listText: string | null = null;
-    let error: string | null = null;
-    const isLocalList = row.url.startsWith('file://');
-    if (isLocalList) {
-      listText = readLocalListFile(context, row.url);
-      if (listText === null) {
-        error = 'local file unreadable';
-      }
-    } else {
-      try {
-        const response = await fetchListWithRedirects(fetcher, row.url);
-        if (!response.ok) {
-          error = `http ${response.status}`;
-        } else if (
-          response.url !== undefined &&
-          !response.url.startsWith('https:')
-        ) {
-          // a fake can still report a URL the hop loop never fetched; apply
-          // the same refusal as a plaintext hop.
-          error = 'insecure redirect';
-        } else {
-          listText = await readListBody(response, maximumBytes);
-        }
-      } catch (err) {
-        error = err instanceof Error ? err.message : String(err);
-      }
-    }
-
-    let nameCount = 0;
-    if (error === null && listText !== null) {
-      nameCount = countListNames(listText);
-      if (nameCount === 0 && !isLocalList) {
-        error = 'no names in list';
-      } else if (
-        !isLocalList &&
-        row.nameCount > 0 &&
-        nameCount * 3 < row.nameCount
-      ) {
-        error = `list shrunk ${row.nameCount} → ${nameCount}`;
-      }
-    }
-
-    if (error !== null) {
+    const fetched = await fetchOneListSource(
+      context,
+      fetcher,
+      maximumBytes,
+      row.url,
+    );
+    const validated =
+      'error' in fetched
+        ? fetched
+        : validateFetchedList(
+            fetched.listText,
+            row.url.startsWith('file://'),
+            row.nameCount,
+          );
+    if ('error' in validated) {
       // keep the last good file; only the error lands in the row.
       statusByUrl.set(row.url, {
-        lastError: error,
+        lastError: validated.error,
         lastOk: row.lastOk,
         nameCount: row.nameCount,
       });
-      updateRows.push({ error, names: 0, url: row.url });
+      updateRows.push({ error: validated.error, names: 0, url: row.url });
       continue;
     }
+    const { listText, nameCount } = validated;
 
     const destinationPath = join(context.listsDir, buildListFileName(row.url));
     if (readIfExists(destinationPath) !== listText) {
-      atomicWrite(destinationPath, listText ?? '', 0o644);
+      atomicWrite(destinationPath, listText, 0o644);
     }
 
     statusByUrl.set(row.url, {
@@ -342,20 +379,7 @@ export const updateLists = async (
     { audit: 'lists-update' },
   );
 
-  // orphan sweep: a *.txt whose URL left the table goes away. the URL → file
-  // name mapping is a pure function, so every wanted name is derivable.
-  const wantedFileNames = new Set(
-    sourceRows.map((row) => buildListFileName(row.url)),
-  );
-  for (const fileName of readdirSync(context.listsDir)) {
-    if (fileName.endsWith('.txt') && !wantedFileNames.has(fileName)) {
-      try {
-        unlinkSync(join(context.listsDir, fileName));
-      } catch {
-        // leave it; the next run retries.
-      }
-    }
-  }
+  sweepOrphanListFiles(context.listsDir, sourceRows);
 
   // the fetched files are blocklist.cdb's input, so rebuild it on every
   // non-empty run; identical input comes back `unchanged`.

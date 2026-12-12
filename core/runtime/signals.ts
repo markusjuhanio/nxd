@@ -12,6 +12,23 @@ const SIGNAL_NUMBERS: [NodeJS.Signals, number][] = [
   ['SIGTERM', 15],
 ];
 
+const runCleanupThenExit = (
+  cleanup: () => Promise<void> | void,
+  exitAfterCleanup: () => void,
+): void => {
+  // a cleanup failure must not hide the signal exit.
+  try {
+    const cleanupResult = cleanup();
+    if (cleanupResult instanceof Promise) {
+      void cleanupResult.then(exitAfterCleanup, exitAfterCleanup);
+    } else {
+      exitAfterCleanup();
+    }
+  } catch {
+    exitAfterCleanup();
+  }
+};
+
 export const trapSignals = (
   cleanup: () => Promise<void> | void,
   exit: (code: number) => void = (code) => {
@@ -28,22 +45,9 @@ export const trapSignals = (
     }
 
     cleanupStarted = true;
-
-    const exitAfterCleanup = () => {
+    runCleanupThenExit(cleanup, () => {
       exit(code);
-    };
-
-    // a cleanup failure must not hide the signal exit.
-    try {
-      const cleanupResult = cleanup();
-      if (cleanupResult instanceof Promise) {
-        void cleanupResult.then(exitAfterCleanup, exitAfterCleanup);
-      } else {
-        exitAfterCleanup();
-      }
-    } catch {
-      exitAfterCleanup();
-    }
+    });
   };
 
   const handlers: [NodeJS.Signals, () => void][] = [];

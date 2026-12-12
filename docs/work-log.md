@@ -1,3 +1,9 @@
+## [2026-12-12 13:30] [nxd] [main] boring-code cleanup 13-4 — core/ part 1 (data and runtime foundations)
+- Base commit: `6e3e042`
+- Plan artifact: `boring-code-task-4-core-part1.md` (Plan rounds: 2)
+- Status: completed (uncommitted; review rounds: 2, no findings)
+- Checks: `tsc --noEmit` (0 errors), `eslint .` (0 errors), `prettier --check core/ tests/` (0 issues), `npm test` (810/810 passing)
+
 ## [2026-12-12 10:09] [nxd] [main] boring-code cleanup 13-3 — server/ deploy engine
 
 **Objective & Rationale**: owner request — implement roadmap item 13-3 (`server/` deploy engine boring-code cleanup) across `server/deploy.ts`, `server/deploy-scan.ts`, and `server/deploy-apply.ts`.

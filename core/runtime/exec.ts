@@ -126,10 +126,6 @@ const SHELLS = new Set([
 
 // checks only argv[0]; launcher-wrapped forms such as `env sh` stay outside
 // this guard by design.
-const isShellProgram = (argv: readonly string[]): boolean => {
-  return argv.length > 0 && SHELLS.has(basename(argv[0]).toLowerCase());
-};
-
 export const assertProgramArguments = (
   argv: readonly string[],
   allowShell: boolean,
@@ -140,7 +136,7 @@ export const assertProgramArguments = (
   ) {
     throw new Error('argv must be a non-empty string array');
   }
-  if (!allowShell && isShellProgram(argv)) {
+  if (!allowShell && SHELLS.has(basename(argv[0]).toLowerCase())) {
     throw new Error(
       `shell argv[0] is not allowed without allowShell: ${argv.join(' ')}`,
     );
@@ -205,6 +201,23 @@ export interface LaunchedChild {
   timedOut: boolean;
 }
 
+const attachBufferCollector = (
+  stream: NodeJS.ReadableStream | null | undefined,
+  buffer: CollectedBuffer,
+  onOverflow: () => void,
+): void => {
+  if (!stream) {
+    return;
+  }
+  stream.on('data', (chunk: Buffer) => {
+    appendBufferChunk(buffer, chunk);
+    if (buffer.exceeded) {
+      onOverflow();
+    }
+  });
+  stream.on('error', doNothing);
+};
+
 export const launchChild = (config: LaunchConfig): LaunchedChild => {
   const child = config.runner.spawn(config.argv, {
     cwd: config.cwd,
@@ -260,23 +273,15 @@ export const launchChild = (config: LaunchConfig): LaunchedChild => {
     }
   }
 
-  if (config.collectStdout && child.stdout) {
-    child.stdout.on('data', (chunk: Buffer) => {
-      appendBufferChunk(launchedChild.stdoutBuf, chunk);
-      if (launchedChild.stdoutBuf.exceeded) {
-        killForOutputOverflow(launchedChild);
-      }
+  if (config.collectStdout) {
+    attachBufferCollector(child.stdout, launchedChild.stdoutBuf, () => {
+      killForOutputOverflow(launchedChild);
     });
-    child.stdout.on('error', doNothing);
   }
-  if (config.collectStderr && child.stderr) {
-    child.stderr.on('data', (chunk: Buffer) => {
-      appendBufferChunk(launchedChild.stderrBuf, chunk);
-      if (launchedChild.stderrBuf.exceeded) {
-        killForOutputOverflow(launchedChild);
-      }
+  if (config.collectStderr) {
+    attachBufferCollector(child.stderr, launchedChild.stderrBuf, () => {
+      killForOutputOverflow(launchedChild);
     });
-    child.stderr.on('error', doNothing);
   }
 
   let timeoutTimer: NodeJS.Timeout | undefined;
@@ -320,7 +325,7 @@ export const launchChild = (config: LaunchConfig): LaunchedChild => {
 
 export interface RunOptions {
   allowFail?: boolean; // non-zero/signal → resolve instead of throwing
-  allowShell?: boolean; // permit a shell argv[0]; default false = reject (see isShellProgram)
+  allowShell?: boolean; // permit a shell argv[0]; default false = reject (see assertProgramArguments)
   cwd?: string;
   env?: Record<string, string>; // merged over process.env for this one call only
   input?: string | Uint8Array; // child stdin data, then EOF — THE secrets channel
@@ -352,6 +357,31 @@ export const mergedEnvironment = (
   return { ...process.env, ...extra };
 };
 
+export const attachMergedStderr = (
+  launchedChild: LaunchedChild,
+  collectStdout: boolean,
+  inheritStdout: boolean,
+): void => {
+  const stderr = launchedChild.child.stderr;
+  if (!stderr) {
+    return;
+  }
+  if (collectStdout) {
+    attachBufferCollector(stderr, launchedChild.stdoutBuf, () => {
+      killForOutputOverflow(launchedChild);
+    });
+    return;
+  }
+  stderr.on('error', doNothing);
+  if (!inheritStdout) {
+    stderr.resume();
+    return;
+  }
+  stderr.on('data', (chunk: Buffer) => {
+    process.stdout.write(chunk);
+  });
+};
+
 export const run = async (
   argv: string[],
   options: RunOptions = {},
@@ -377,19 +407,9 @@ export const run = async (
     timeoutMs: options.timeoutMs ?? 0,
   });
 
-  if (stderrMode === 'merge' && launchedChild.child.stderr) {
+  if (stderrMode === 'merge') {
     // route stderr into the stdout destination in arrival order.
-    launchedChild.child.stderr.on('error', doNothing);
-    launchedChild.child.stderr.on('data', (chunk: Buffer) => {
-      if (collectStdout) {
-        appendBufferChunk(launchedChild.stdoutBuf, chunk);
-        if (launchedChild.stdoutBuf.exceeded) {
-          killForOutputOverflow(launchedChild);
-        }
-      } else if (stdoutMode === 'inherit') {
-        process.stdout.write(chunk);
-      }
-    });
+    attachMergedStderr(launchedChild, collectStdout, stdoutMode === 'inherit');
   }
 
   const { code, signal } = await launchedChild.done;

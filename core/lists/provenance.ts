@@ -19,6 +19,25 @@ export interface ListSourceHit {
   url: string;
 }
 
+const listTextContainsDomain = (text: string, domain: string): boolean => {
+  for (const rawLine of text.split('\n')) {
+    const parsed = parseListLine(rawLine);
+    if (parsed.status !== 'rule') {
+      continue;
+    }
+    if (
+      hostMatchesNameRule(
+        domain,
+        parsed.name,
+        parsed.kind === LIST_RULE_KIND_BELOW,
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const findListSourceHits = (
   context: ServerContext,
   domain: string,
@@ -43,22 +62,8 @@ export const findListSourceHits = (
       continue;
     }
 
-    for (const rawLine of text.split('\n')) {
-      const parsed = parseListLine(rawLine);
-      if (parsed === null || parsed === undefined) {
-        continue;
-      }
-      if (
-        !hostMatchesNameRule(
-          domain,
-          parsed.name,
-          parsed.kind === LIST_RULE_KIND_BELOW,
-        )
-      ) {
-        continue;
-      }
+    if (listTextContainsDomain(text, domain)) {
       hits.push({ category: row.category, url: row.url });
-      break;
     }
   }
 

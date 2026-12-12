@@ -49,15 +49,10 @@ export const parseEnvironmentFile = (
 export const caddyEnvironment = (
   context: ServerContext,
 ): Record<string, string> => {
-  const environment: Record<string, string> = {};
-  for (const environmentFile of [context.configEnv, context.caddyOvhEnv]) {
-    for (const [key, value] of Object.entries(
-      parseEnvironmentFile(readIfExists(environmentFile) ?? ''),
-    )) {
-      if (value !== undefined) {
-        environment[key] = value;
-      }
-    }
-  }
-  return environment;
+  const entries = [context.configEnv, context.caddyOvhEnv]
+    .flatMap((environmentFile) =>
+      Object.entries(parseEnvironmentFile(readIfExists(environmentFile) ?? '')),
+    )
+    .filter((entry): entry is [string, string] => entry[1] !== undefined);
+  return Object.fromEntries(entries);
 };

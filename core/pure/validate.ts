@@ -18,24 +18,15 @@ export const isValidDomainName = (domainName: string): boolean => {
   return domainName.length <= 253 && DOMAIN_NAME_PATTERN.test(domainName);
 };
 
-const isSameOrSubdomain = (
-  hostName: string,
-  parentDomainName: string,
-): boolean => {
-  return (
-    hostName === parentDomainName || hostName.endsWith(`.${parentDomainName}`)
-  );
-};
-
 export const hostMatchesNameRule = (
   hostName: string,
   ruleName: string,
   includeSubdomains: boolean,
 ): boolean => {
-  if (includeSubdomains) {
-    return isSameOrSubdomain(hostName, ruleName);
+  if (!includeSubdomains) {
+    return hostName === ruleName;
   }
-  return hostName === ruleName;
+  return hostName === ruleName || hostName.endsWith(`.${ruleName}`);
 };
 
 export const isValidAccountId = (accountId: string): boolean => {

@@ -9,12 +9,11 @@ import type {
 } from './exec.ts';
 
 import {
-  appendBufferChunk,
   assertProgramArguments,
+  attachMergedStderr,
   collectedBufferText,
   doNothing,
   ExecError,
-  killForOutputOverflow,
   launchChild,
   mergedEnvironment,
   nodeProcessRunner,
@@ -47,6 +46,87 @@ export interface PipeOptions {
   stderr?: StandardErrorOption; // applies to EVERY stage; default 'inherit'
   timeoutMs?: number; // per stage; default 0
 }
+
+const endStreamQuietly = (stream: Writable | null | undefined): void => {
+  try {
+    stream?.end();
+  } catch {
+    // already gone
+  }
+};
+
+const connectPipeStage = (
+  current: LaunchedChild,
+  next: LaunchedChild,
+  mergeStderr: boolean,
+): void => {
+  const source = current.child.stdout;
+  const destination = next.child.stdin;
+  if (!source || !destination) {
+    // close the next stdin and cut a started writer after a spawn failure.
+    try {
+      source?.destroy();
+    } catch {
+      // already gone
+    }
+    endStreamQuietly(destination);
+    return;
+  }
+
+  source.on('error', doNothing);
+  destination.on('error', doNothing);
+
+  const stageStderr = current.child.stderr;
+  const mergedStderr = mergeStderr ? stageStderr : null;
+  if (mergedStderr) {
+    pipeTwoSourcesTo(source, mergedStderr, destination);
+  } else {
+    stageStderr?.on('error', doNothing);
+    source.pipe(destination);
+  }
+
+  // cut the feed when the destination dies, so the writer exits instead
+  // of blocking on a dead pipe.
+  const destinationClosed = () => {
+    source.destroy();
+    mergedStderr?.destroy();
+  };
+  next.child.on('close', destinationClosed);
+  next.child.on('error', destinationClosed);
+  destination.on('error', destinationClosed);
+
+  // end the destination when the source dies before stream end.
+  current.child.on('error', () => {
+    endStreamQuietly(destination);
+  });
+};
+
+const hasOperationalFailure = (stage: LaunchedChild): boolean => {
+  return stage.spawnError !== null || stage.timedOut || stage.outputLimit;
+};
+
+const findFailureStageIndex = (
+  launchedStages: readonly { launchedChild: LaunchedChild }[],
+  settled: readonly { code: number | null; signal: NodeJS.Signals | null }[],
+  pipefail: boolean,
+): number => {
+  const operationalFailureIndex = launchedStages.findIndex((stage) =>
+    hasOperationalFailure(stage.launchedChild),
+  );
+  if (operationalFailureIndex >= 0) {
+    return operationalFailureIndex;
+  }
+  const hasExitStatusFailure = (index: number): boolean => {
+    return settled[index].signal !== null || settled[index].code !== 0;
+  };
+  if (pipefail) {
+    return launchedStages.findLastIndex((_, index) =>
+      hasExitStatusFailure(index),
+    );
+  }
+  const lastIndex = launchedStages.length - 1;
+  return hasExitStatusFailure(lastIndex) ? lastIndex : -1;
+};
 
 // stage[i].stdout feeds stage[i+1].stdin; middle stages are pipe-in/pipe-out only.
 export const pipe = async (
@@ -108,66 +188,17 @@ export const pipe = async (
 
   // connect each stage's stdout to the next stage's stdin.
   for (let index = 0; index < lastIndex; index++) {
-    const source = launchedStages[index].launchedChild.child.stdout;
-    const destination = launchedStages[index + 1].launchedChild.child.stdin;
-    if (!source || !destination) {
-      // close the next stdin and cut a started writer after a spawn failure.
-      try {
-        source?.destroy();
-        destination?.end();
-      } catch {
-        // already gone
-      }
-      continue;
-    }
-
-    source.on('error', doNothing);
-    destination.on('error', doNothing);
-
-    const stageStderr = launchedStages[index].launchedChild.child.stderr;
-    const mergedStderr = stderrMode === 'merge' ? stageStderr : null;
-    if (mergedStderr) {
-      pipeTwoSourcesTo(source, mergedStderr, destination);
-    } else {
-      stageStderr?.on('error', doNothing);
-      source.pipe(destination);
-    }
-
-    // cut the feed when the destination dies, so the writer exits instead
-    // of blocking on a dead pipe.
-    const destinationClosed = () => {
-      source.destroy();
-      mergedStderr?.destroy();
-    };
-    const next = launchedStages[index + 1].launchedChild.child;
-    next.on('close', destinationClosed);
-    next.on('error', destinationClosed);
-    destination.on('error', destinationClosed);
-
-    // end the destination when the source dies before stream end.
-    launchedStages[index].launchedChild.child.on('error', () => {
-      try {
-        destination.end();
-      } catch {
-        // already gone
-      }
-    });
+    connectPipeStage(
+      launchedStages[index].launchedChild,
+      launchedStages[index + 1].launchedChild,
+      stderrMode === 'merge',
+    );
   }
 
   // the last stage's merged stderr joins its own stdout destination.
   const last = launchedStages[lastIndex].launchedChild;
-  if (stderrMode === 'merge' && last.child.stderr) {
-    last.child.stderr.on('error', doNothing);
-    last.child.stderr.on('data', (chunk: Buffer) => {
-      if (collectLastStdout) {
-        appendBufferChunk(last.stdoutBuf, chunk);
-        if (last.stdoutBuf.exceeded) {
-          killForOutputOverflow(last);
-        }
-      } else if (lastStdoutMode === 'inherit') {
-        process.stdout.write(chunk);
-      }
-    });
+  if (stderrMode === 'merge') {
+    attachMergedStderr(last, collectLastStdout, lastStdoutMode === 'inherit');
   }
 
   const settled = await Promise.all(
@@ -193,31 +224,16 @@ export const pipe = async (
 
   // operational failures reject on any stage. exit-status failures follow
   // pipefail: the last stage decides by default, or the rightmost failure.
-  const hasOperationalFailure = (index: number): boolean => {
-    const stage = launchedStages[index].launchedChild;
-    return stage.spawnError !== null || stage.timedOut || stage.outputLimit;
-  };
-  const hasExitStatusFailure = (index: number): boolean => {
-    return settled[index].signal !== null || settled[index].code !== 0;
-  };
-
-  const operationalFailureIndex = launchedStages.findIndex((_, index) =>
-    hasOperationalFailure(index),
+  const failureIndex = findFailureStageIndex(
+    launchedStages,
+    settled,
+    options.pipefail === true,
   );
-  let failureIndex = operationalFailureIndex;
-  if (failureIndex < 0) {
-    if (options.pipefail) {
-      failureIndex = launchedStages.findLastIndex((_, index) =>
-        hasExitStatusFailure(index),
-      );
-    } else if (hasExitStatusFailure(lastIndex)) {
-      failureIndex = lastIndex;
-    }
-  }
 
   if (
     failureIndex >= 0 &&
-    (hasOperationalFailure(failureIndex) || !options.allowFail)
+    (hasOperationalFailure(launchedStages[failureIndex].launchedChild) ||
+      !options.allowFail)
   ) {
     const stage = launchedStages[failureIndex];
     throw new ExecError({
@@ -239,6 +255,20 @@ export const pipe = async (
   return { last: lastResult, stages: stageResults };
 };
 
+const watchStreamEnd = (source: Readable, onDone: () => void): void => {
+  let done = false;
+  const finish = () => {
+    if (done) {
+      return;
+    }
+    done = true;
+    onDone();
+  };
+  source.on('end', finish);
+  source.on('close', finish);
+  source.on('error', finish);
+};
+
 // pipes two readable streams into one writable stream. the destination ends
 // only after both sources end.
 const pipeTwoSourcesTo = (
@@ -247,30 +277,15 @@ const pipeTwoSourcesTo = (
   destination: Writable,
 ): void => {
   let pending = 2;
-  const markEnded = (source: Readable) => {
-    let done = false;
-    const finish = () => {
-      if (done) {
-        return;
-      }
-      done = true;
-
-      pending -= 1;
-      if (pending === 0) {
-        try {
-          destination.end();
-        } catch {
-          // already gone
-        }
-      }
-    };
-    source.on('end', finish);
-    source.on('close', finish);
-    source.on('error', finish);
+  const markEnded = () => {
+    pending -= 1;
+    if (pending === 0) {
+      endStreamQuietly(destination);
+    }
   };
 
-  markEnded(firstSource);
-  markEnded(secondSource);
+  watchStreamEnd(firstSource, markEnded);
+  watchStreamEnd(secondSource, markEnded);
 
   firstSource.on('error', doNothing);
   secondSource.on('error', doNothing);

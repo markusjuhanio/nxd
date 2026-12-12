@@ -34,33 +34,47 @@ export interface StreamHandle {
 }
 
 // registry so many stream() children share one set of process hooks; installed
-// once and left in place (killAllStreams over an empty set is a no-op).
-const streamKillers = new Set<() => void>();
-let streamHooksInstalled = false;
+// once and left in place (killAll over an empty set is a no-op).
+const createStreamExitRegistry = () => {
+  const killers = new Set<() => void>();
+  let hooksInstalled = false;
 
-const killAllStreams = (): void => {
-  for (const kill of [...streamKillers]) {
-    kill();
-  }
-};
-
-const installStreamHooks = (): void => {
-  if (streamHooksInstalled) {
-    return;
-  }
-  streamHooksInstalled = true;
-
-  process.on('exit', killAllStreams);
-
-  const handleSignal = (signalName: NodeJS.Signals) => {
-    process.removeListener(signalName, handleSignal);
-    killAllStreams();
-    process.kill(process.pid, signalName); // re-raise with no listener → default action
+  const killAll = (): void => {
+    for (const kill of [...killers]) {
+      kill();
+    }
   };
 
-  process.on('SIGINT', handleSignal);
-  process.on('SIGTERM', handleSignal);
+  const installHooks = (): void => {
+    if (hooksInstalled) {
+      return;
+    }
+    hooksInstalled = true;
+
+    process.on('exit', killAll);
+
+    const handleSignal = (signalName: NodeJS.Signals) => {
+      process.removeListener(signalName, handleSignal);
+      killAll();
+      process.kill(process.pid, signalName); // re-raise with no listener → default action
+    };
+
+    process.on('SIGINT', handleSignal);
+    process.on('SIGTERM', handleSignal);
+  };
+
+  return {
+    register(kill: () => void): void {
+      killers.add(kill);
+      installHooks();
+    },
+    unregister(kill: () => void): void {
+      killers.delete(kill);
+    },
+  };
 };
+
+const streamExitRegistry = createStreamExitRegistry();
 
 export const stream = (
   argv: string[],
@@ -84,50 +98,44 @@ export const stream = (
   };
 
   if (options.killOnExit !== false) {
-    streamKillers.add(kill);
-    installStreamHooks();
+    streamExitRegistry.register(kill);
   }
 
-  const unregisterKill = () => {
-    streamKillers.delete(kill);
-  };
-
-  const closed = new Promise<{
+  const {
+    promise: closed,
+    reject,
+    resolve,
+  } = Promise.withResolvers<{
     code: number | null;
     signal: NodeJS.Signals | null;
-  }>((resolve, reject) => {
-    let settled = false;
-    const resolveClose = (
-      code: number | null,
-      signal: NodeJS.Signals | null,
-    ) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      unregisterKill();
-      resolve({ code, signal });
-    };
+  }>();
+  let settled = false;
 
-    child.on('close', resolveClose);
+  child.on('close', (code: number | null, signal: NodeJS.Signals | null) => {
+    if (settled) {
+      return;
+    }
+    settled = true;
+    streamExitRegistry.unregister(kill);
+    resolve({ code, signal });
+  });
 
-    // a child 'error' (spawn or kill failure) reports like run()'s
-    // spawnMessage instead of an empty {null, null}
-    child.on('error', (error: Error) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      unregisterKill();
-      reject(
-        new ExecError({
-          argv,
-          code: null,
-          signal: null,
-          spawnMessage: error.message,
-        }),
-      );
-    });
+  // a child 'error' (spawn or kill failure) reports like run()'s
+  // spawnMessage instead of an empty {null, null}
+  child.on('error', (error: Error) => {
+    if (settled) {
+      return;
+    }
+    settled = true;
+    streamExitRegistry.unregister(kill);
+    reject(
+      new ExecError({
+        argv,
+        code: null,
+        signal: null,
+        spawnMessage: error.message,
+      }),
+    );
   });
 
   // marks the promise handled — a caller that awaits `closed` later

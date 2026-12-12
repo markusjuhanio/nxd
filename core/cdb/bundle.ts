@@ -94,29 +94,24 @@ const readManifest = (
   return { files, version: Number(versionMatch[1]) };
 };
 
-const runInstallCommand = async (
-  context: ServerContext,
-  installArguments: string[],
-): Promise<void> => {
-  await run([programPaths.install, ...installArguments], {
-    runner: context.dependencies.runner,
-  });
-};
-
 const installBundleDirectory = async (
   context: ServerContext,
   directoryPath: string,
 ): Promise<void> => {
-  await runInstallCommand(context, [
-    '-d',
-    '-m',
-    '750',
-    '-o',
-    'root',
-    '-g',
-    '_dnsdist',
-    directoryPath,
-  ]);
+  await run(
+    [
+      programPaths.install,
+      '-d',
+      '-m',
+      '750',
+      '-o',
+      'root',
+      '-g',
+      '_dnsdist',
+      directoryPath,
+    ],
+    { runner: context.dependencies.runner },
+  );
 };
 
 export const publishBundle = async (
@@ -138,6 +133,88 @@ export const publishBundle = async (
     { busy: 'bundle publish is busy, try again', waitMs: 180_000 },
     async () => await publishBundleLocked(context, files, probes),
   );
+};
+
+const stageBundleMembers = async (
+  context: ServerContext,
+  staging: string,
+  memberNames: readonly string[],
+  byName: ReadonlyMap<string, BundleFile & { sha: string }>,
+): Promise<void> => {
+  for (const name of memberNames) {
+    const destinationPath = join(staging, name);
+    const suppliedFile = byName.get(name);
+    if (suppliedFile !== undefined) {
+      await installDnsdistOwnedFile(
+        context,
+        suppliedFile.path,
+        destinationPath,
+      );
+      unlinkSync(suppliedFile.path); // the caller's build copy is consumed
+    } else {
+      linkSync(join(context.bundleDir, CURRENT, name), destinationPath);
+    }
+  }
+};
+
+const verifyCdbProbe = (
+  cdb: CdbImage,
+  name: string,
+  probe: BundleProbe,
+): void => {
+  const recordCount = iterateCdbRecords(cdb).reduce((count) => count + 1, 0);
+  if (recordCount !== probe.records) {
+    throw new NxdError(
+      'failed',
+      `bundle verify failed: ${name} has ${recordCount} records, expected ${probe.records}`,
+    );
+  }
+  for (const sample of probe.samples) {
+    const got = lookupCdbValue(cdb, sample.key);
+    if (got === null || !got.equals(sample.value)) {
+      throw new NxdError(
+        'failed',
+        `bundle verify failed: ${name} sample mismatch`,
+      );
+    }
+  }
+};
+
+const verifyStagedCdbs = (
+  staging: string,
+  names: ReadonlySet<string>,
+  probes: readonly BundleProbe[],
+): void => {
+  const probeByName = new Map(probes.map((probe) => [probe.name, probe]));
+  for (const name of names) {
+    if (!name.endsWith('.cdb')) {
+      continue;
+    }
+    const cdb = parseCdbImage(readFileSync(join(staging, name)));
+    const probe = probeByName.get(name);
+    if (probe !== undefined) {
+      verifyCdbProbe(cdb, name, probe);
+    }
+  }
+};
+
+const pruneOldVersions = (bundleDir: string): void => {
+  // keep the newest three — current always points at the newest, so
+  // the live version is never pruned
+  const versions: number[] = [];
+  for (const entryName of readdirSync(bundleDir)) {
+    const versionMatch = /^v(\d+)$/.exec(entryName);
+    if (versionMatch !== null) {
+      versions.push(Number(versionMatch[1]));
+    }
+  }
+  versions.sort((leftVersion, rightVersion) => rightVersion - leftVersion);
+  for (const versionNumber of versions.slice(KEEP_VERSIONS)) {
+    rmSync(join(bundleDir, `v${versionNumber}`), {
+      force: true,
+      recursive: true,
+    });
+  }
 };
 
 const publishBundleLocked = async (
@@ -213,22 +290,8 @@ const publishBundleLocked = async (
   const versionPath = join(context.bundleDir, versionDir);
   try {
     await installBundleDirectory(context, staging);
+    await stageBundleMembers(context, staging, memberNames, byName);
 
-    // install each file: copy supplied files and hard-link the rest
-    for (const name of memberNames) {
-      const destinationPath = join(staging, name);
-      const suppliedFile = byName.get(name);
-      if (suppliedFile !== undefined) {
-        await installDnsdistOwnedFile(
-          context,
-          suppliedFile.path,
-          destinationPath,
-        );
-        unlinkSync(suppliedFile.path); // the caller's build copy is consumed
-      } else {
-        linkSync(join(context.bundleDir, CURRENT, name), destinationPath);
-      }
-    }
     // read every member's sha from the staged copy. even a carried-over
     // file is hashed again; the old MANIFEST's checksum is not trusted.
     const manifestFiles: ManifestFile[] = memberNames.map((name) => ({
@@ -239,37 +302,7 @@ const publishBundleLocked = async (
     // must also match its record count and the sampled keys. a carried-over
     // file was verified when it was installed, so only its structure is
     // checked here.
-    const probeByName = new Map(probes.map((probe) => [probe.name, probe]));
-    for (const name of names) {
-      if (!name.endsWith('.cdb')) {
-        continue;
-      }
-      const cdb = parseCdbImage(readFileSync(join(staging, name)));
-      const probe = probeByName.get(name);
-      if (probe === undefined) {
-        continue;
-      }
-      const recordCount = iterateCdbRecords(cdb).reduce(
-        (count) => count + 1,
-        0,
-      );
-
-      if (recordCount !== probe.records) {
-        throw new NxdError(
-          'failed',
-          `bundle verify failed: ${name} has ${recordCount} records, expected ${probe.records}`,
-        );
-      }
-      for (const sample of probe.samples) {
-        const got = lookupCdbValue(cdb, sample.key);
-        if (got === null || !got.equals(sample.value)) {
-          throw new NxdError(
-            'failed',
-            `bundle verify failed: ${name} sample mismatch`,
-          );
-        }
-      }
-    }
+    verifyStagedCdbs(staging, names, probes);
     writeFileSync(
       temporaryManifestPath,
       `version ${version}\n` +
@@ -290,22 +323,7 @@ const publishBundleLocked = async (
     symlinkSync(versionDir, temporaryCurrentLinkPath);
     renameSync(temporaryCurrentLinkPath, join(context.bundleDir, CURRENT));
 
-    // keep the newest three — current always points at the newest, so
-    // the live version is never pruned
-    const versions: number[] = [];
-    for (const entryName of readdirSync(context.bundleDir)) {
-      const versionMatch = /^v(\d+)$/.exec(entryName);
-      if (versionMatch !== null) {
-        versions.push(Number(versionMatch[1]));
-      }
-    }
-    versions.sort((leftVersion, rightVersion) => rightVersion - leftVersion);
-    for (const versionNumber of versions.slice(KEEP_VERSIONS)) {
-      rmSync(join(context.bundleDir, `v${versionNumber}`), {
-        force: true,
-        recursive: true,
-      });
-    }
+    pruneOldVersions(context.bundleDir);
   } catch (error) {
     rmSync(staging, { force: true, recursive: true });
     rmSync(versionPath, { force: true, recursive: true });

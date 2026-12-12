@@ -26,7 +26,7 @@ export const readWhitelistRules = (context: ServerContext): OwnDomainRule[] => {
   const rules: OwnDomainRule[] = [];
   for (const rawLine of text.split('\n')) {
     const parsed = parseListLine(rawLine);
-    if (parsed === null || parsed === undefined) {
+    if (parsed.status !== 'rule') {
       continue;
     }
     rules.push({

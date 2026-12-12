@@ -31,19 +31,6 @@ import { listProfileRows } from './tables/users.ts';
 // number of key-value round-trips a newly installed .cdb must pass.
 const SAMPLE_COUNT = 8;
 
-// keeps the first SAMPLE_COUNT entries for the installation check.
-const collectSampledEntries = function* collectSampledEntries(
-  entries: Iterable<CdbEntry>,
-  samples: CdbEntry[],
-): Generator<CdbEntry> {
-  for (const entry of entries) {
-    if (samples.length < SAMPLE_COUNT) {
-      samples.push(entry);
-    }
-    yield entry;
-  }
-};
-
 const withTemporaryDirectory = async <T>(
   prefix: string,
   action: (temporaryDirectory: string) => Promise<T>,
@@ -153,6 +140,33 @@ export const publishUsersAndConfigCdb = async (
   });
 };
 
+const writeSampledCdbStream = (
+  path: string,
+  entries: Iterable<CdbEntry>,
+): CdbEntry[] => {
+  const samples: CdbEntry[] = [];
+  const iterator = entries[Symbol.iterator]();
+  const sampled: IterableIterator<CdbEntry> = {
+    next() {
+      const step = iterator.next();
+      if (!step.done && samples.length < SAMPLE_COUNT) {
+        samples.push(step.value);
+      }
+      return step;
+    },
+    return() {
+      return iterator.return
+        ? iterator.return()
+        : { done: true, value: undefined };
+    },
+    [Symbol.iterator]() {
+      return sampled;
+    },
+  };
+  writeCdbImageStream(path, sampled, 0o644);
+  return samples;
+};
+
 export const publishBlocklistCdb = async (
   context: ServerContext,
   database: DatabaseSync,
@@ -163,19 +177,14 @@ export const publishBlocklistCdb = async (
     names: 0,
     skipped: 0,
   };
-  const samples: CdbEntry[] = [];
 
   return withTemporaryDirectory(
     'nxd-blocklist-',
     async (temporaryDirectory) => {
       const blocklistPath = join(temporaryDirectory, 'blocklist.cdb');
-      writeCdbImageStream(
+      const samples = writeSampledCdbStream(
         blocklistPath,
-        collectSampledEntries(
-          buildBlocklistEntries(database, context.listsDir, stats),
-          samples,
-        ),
-        0o644,
+        buildBlocklistEntries(database, context.listsDir, stats),
       );
 
       const result = await publishBundle(
@@ -209,8 +218,6 @@ export const publishFullCdbBundle = async (
       names: 0,
       skipped: 0,
     };
-    const blockSamples: CdbEntry[] = [];
-
     const { configEntries, configKeys, userEntries, userKeys } =
       buildUsersAndConfigCdbInputs(context, database);
 
@@ -218,13 +225,9 @@ export const publishFullCdbBundle = async (
       'nxd-bundle-',
       async (temporaryDirectory) => {
         const blockPath = join(temporaryDirectory, 'blocklist.cdb');
-        writeCdbImageStream(
+        const blockSamples = writeSampledCdbStream(
           blockPath,
-          collectSampledEntries(
-            buildBlocklistEntries(database, context.listsDir, blocklist),
-            blockSamples,
-          ),
-          0o644,
+          buildBlocklistEntries(database, context.listsDir, blocklist),
         );
 
         const userPath = join(temporaryDirectory, 'users.cdb');
@@ -280,19 +283,17 @@ const stripNewlines = (value: string): string => {
 export const appendDataAudit = (
   context: ServerContext,
   action: string,
+  actor = process.env.SUDO_USER || process.env.USER || 'unknown',
 ): void => {
   mkdirSync(context.adminAuditDir, { recursive: true });
 
-  const actor = stripNewlines(
-    process.env.SUDO_USER || process.env.USER || 'unknown',
-  );
   const timestamp = formatLocalIsoDateTime(
     context.dependencies.nowMilliseconds ?? Date.now(),
   );
 
   appendFileSync(
     join(context.adminAuditDir, 'data.log'),
-    `${timestamp} ${actor} ${stripNewlines(action)}\n`,
+    `${timestamp} ${stripNewlines(actor)} ${stripNewlines(action)}\n`,
   );
 };
 

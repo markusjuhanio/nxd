@@ -62,36 +62,37 @@ export const lookupCdbValue = (
   if (slotCount === 0) {
     return null;
   }
-  let slot = (keyHash >>> 8) % slotCount;
+  const startSlot = (keyHash >>> 8) % slotCount;
   for (let probe = 0; probe < slotCount; probe++) {
+    const slot = (startSlot + probe) % slotCount;
     const slotOffset = position + slot * 8;
     const recordPosition = image.readUInt32LE(slotOffset + 4);
     if (recordPosition === 0) {
       return null;
     }
-    if (image.readUInt32LE(slotOffset) === keyHash) {
-      if (recordPosition + 8 > recordsEnd) {
-        throw new NxdError('invalid', 'cdb: bad record pointer');
-      }
-
-      const keyLength = image.readUInt32LE(recordPosition);
-      const valueLength = image.readUInt32LE(recordPosition + 4);
-      if (recordPosition + 8 + keyLength + valueLength > recordsEnd) {
-        throw new NxdError('invalid', 'cdb: truncated record');
-      }
-
-      const candidateKey = image.subarray(
-        recordPosition + 8,
-        recordPosition + 8 + keyLength,
-      );
-      if (keyLength === key.length && candidateKey.equals(key)) {
-        return image.subarray(
-          recordPosition + 8 + keyLength,
-          recordPosition + 8 + keyLength + valueLength,
-        );
-      }
+    if (image.readUInt32LE(slotOffset) !== keyHash) {
+      continue;
     }
-    slot = (slot + 1) % slotCount;
+    if (recordPosition + 8 > recordsEnd) {
+      throw new NxdError('invalid', 'cdb: bad record pointer');
+    }
+
+    const keyLength = image.readUInt32LE(recordPosition);
+    const valueLength = image.readUInt32LE(recordPosition + 4);
+    if (recordPosition + 8 + keyLength + valueLength > recordsEnd) {
+      throw new NxdError('invalid', 'cdb: truncated record');
+    }
+
+    const candidateKey = image.subarray(
+      recordPosition + 8,
+      recordPosition + 8 + keyLength,
+    );
+    if (keyLength === key.length && candidateKey.equals(key)) {
+      return image.subarray(
+        recordPosition + 8 + keyLength,
+        recordPosition + 8 + keyLength + valueLength,
+      );
+    }
   }
   return null;
 };
@@ -126,6 +127,26 @@ export const iterateCdbRecords = function* iterateCdbRecords(
   return recordCount;
 };
 
+const countHeaderRecords = (header: Buffer, size: number): number | null => {
+  let recordCount = 0;
+  for (let tableIndex = 0; tableIndex < TABLES; tableIndex++) {
+    const tablePosition = header.readUInt32LE(tableIndex * 8);
+    const tableSlotCount = header.readUInt32LE(tableIndex * 8 + 4);
+    if (tableSlotCount === 0) {
+      continue;
+    }
+    if (
+      tablePosition < HEADER_SIZE ||
+      tablePosition > size ||
+      tableSlotCount > Math.floor((size - tablePosition) / 8)
+    ) {
+      return null;
+    }
+    recordCount += tableSlotCount >>> 1;
+  }
+  return recordCount;
+};
+
 // count records from the 2048-byte header alone — reading only the
 // header avoids opening a ~150 MB blocklist.cdb for the check `Lists`
 // row's domains figure. our writer sizes every table to
@@ -151,24 +172,7 @@ export const readCdbRecordCount = (path: string): number | null => {
     if (readSync(fileDescriptor, header, 0, HEADER_SIZE, 0) !== HEADER_SIZE) {
       return null;
     }
-
-    let recordCount = 0;
-    for (let tableIndex = 0; tableIndex < TABLES; tableIndex++) {
-      const tablePosition = header.readUInt32LE(tableIndex * 8);
-      const tableSlotCount = header.readUInt32LE(tableIndex * 8 + 4);
-      if (tableSlotCount === 0) {
-        continue;
-      }
-      if (
-        tablePosition < HEADER_SIZE ||
-        tablePosition > size ||
-        tableSlotCount > Math.floor((size - tablePosition) / 8)
-      ) {
-        return null;
-      }
-      recordCount += tableSlotCount >>> 1;
-    }
-    return recordCount;
+    return countHeaderRecords(header, size);
   } catch {
     return null;
   } finally {

@@ -160,12 +160,15 @@ const lockHolderDead = (path: string, content: string | null): boolean => {
   }
 };
 
-// unlinks only while the file still carries our own pid. after a takeover,
-// the file belongs to another holder and stays.
-const releaseFileLock = (path: string): void => {
-  const content = readIfExists(path);
-  if (content !== null && Number(content) === process.pid) {
-    forceRemoveFile(path);
+const tryCreateLockFile = (path: string): boolean => {
+  try {
+    writeFileSync(path, `${process.pid}`, { flag: 'wx' });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      throw error;
+    }
+    return false;
   }
 };
 
@@ -177,15 +180,8 @@ export const acquireFileLock = async (
   const sleep = context.dependencies.sleep ?? delay;
   const deadline = Date.now() + options.waitMs;
   for (;;) {
-    try {
-      writeFileSync(path, `${process.pid}`, { flag: 'wx' });
-      return () => {
-        releaseFileLock(path);
-      };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        throw error;
-      }
+    if (tryCreateLockFile(path)) {
+      break;
     }
 
     // re-check the content before unlinking, so a concurrent reclaimer's
@@ -204,6 +200,15 @@ export const acquireFileLock = async (
     }
     await sleep(LOCK_POLL_MILLISECONDS);
   }
+
+  return () => {
+    // unlinks only while the file still carries our own pid. after a
+    // takeover, the file belongs to another holder and stays.
+    const content = readIfExists(path);
+    if (content !== null && Number(content) === process.pid) {
+      forceRemoveFile(path);
+    }
+  };
 };
 
 export const withFileLock = async <T>(

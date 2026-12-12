@@ -160,14 +160,17 @@ export const countAndSortValues = (
 
   const rows = [...counts.entries()].map(([value, count]) => ({
     count,
-    line: `${count} ${value}`,
-    num: count,
     value,
   }));
+  rows.sort((left, right) => {
+    const countOrder = right.count - left.count;
+    if (countOrder !== 0) {
+      return countOrder;
+    }
+    return compareStrings(right.value, left.value);
+  });
 
-  sortByNumberDescending(rows);
-
-  return rows.map((row) => ({ count: row.count, value: row.value }));
+  return rows;
 };
 
 export const splitOutputLines = (text: string): string[] => {

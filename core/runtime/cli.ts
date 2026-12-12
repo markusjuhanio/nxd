@@ -43,6 +43,22 @@ export type CommandMain = (
 
 export type ConfirmResult = 'eof' | 'no' | 'yes';
 
+const readUntilNewline = async (
+  input: Readable,
+): Promise<{ chunks: Buffer[]; sawNewline: boolean }> => {
+  const chunks: Buffer[] = [];
+  for await (const chunk of input) {
+    const chunkBuffer: Buffer = Buffer.isBuffer(chunk)
+      ? chunk
+      : Buffer.from(chunk as string);
+    chunks.push(chunkBuffer);
+    if (chunkBuffer.includes(0x0a)) {
+      return { chunks, sawNewline: true };
+    }
+  }
+  return { chunks, sawNewline: false };
+};
+
 // reads raw input through the first newline; an unterminated line stays
 // distinguishable. only spaces and tabs are trimmed, so a carriage return
 // stays in the answer. the prompt is written only for terminal input.
@@ -55,20 +71,10 @@ const readAnswer = async (
     streams.stderr.write(prompt);
   }
 
-  const chunks: Buffer[] = [];
+  let chunks: Buffer[] = [];
   let sawNewline = false;
-
   try {
-    for await (const chunk of input) {
-      const chunkBuffer: Buffer = Buffer.isBuffer(chunk)
-        ? chunk
-        : Buffer.from(chunk as string);
-      chunks.push(chunkBuffer);
-      if (chunkBuffer.includes(0x0a)) {
-        sawNewline = true;
-        break;
-      }
-    }
+    ({ chunks, sawNewline } = await readUntilNewline(input));
   } catch {
     // treat broken input as end of input.
   }

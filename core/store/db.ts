@@ -87,15 +87,17 @@ export const openStore = (
   // foreign keys turn on only after the schema exists.
   database.exec('PRAGMA foreign_keys=ON');
 
-  if (!inMemory) {
-    // SQLite creates the database and its -wal/-shm side files with mode 0644
-    // minus the umask; the store is root-only business data, so all of
-    // them are tightened to 0600.
-    for (const suffix of ['', '-shm', '-wal']) {
-      const filePath = `${path}${suffix}`;
-      if (existsSync(filePath)) {
-        chmodSync(filePath, 0o600);
-      }
+  if (inMemory) {
+    return database;
+  }
+
+  // SQLite creates the database and its -wal/-shm side files with mode 0644
+  // minus the umask; the store is root-only business data, so all of
+  // them are tightened to 0600.
+  for (const suffix of ['', '-shm', '-wal']) {
+    const filePath = `${path}${suffix}`;
+    if (existsSync(filePath)) {
+      chmodSync(filePath, 0o600);
     }
   }
 
