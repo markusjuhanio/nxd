@@ -95,33 +95,45 @@ export const allowedActions: {
   },
 };
 
+const writeErrorJson = (io: CommandStreams, error: NxdError): void => {
+  io.stdout.write(
+    `${JSON.stringify({ error: { kind: error.kind, message: error.message } })}\n`,
+  );
+};
+
 export const main = async (
   ctx: ServerContext,
   args: string[],
   io: CommandStreams,
 ): Promise<number> => {
-  const inputAction = args[0] as ActionKey;
-  const inputArgs: string[] = args.slice(1);
+  const inputAction = args.at(0);
+  const inputArgs = args.slice(1);
+
+  if (
+    inputAction === undefined ||
+    !Object.hasOwn(allowedActions, inputAction)
+  ) {
+    const error = new NxdError('forbidden', 'action not allowed');
+    writeErrorJson(io, error);
+    throw error;
+  }
+
+  const entry = allowedActions[inputAction as ActionKey];
+
+  if (!entry.isValidArgs(inputArgs)) {
+    const error = new NxdError('invalid', 'bad arguments');
+    writeErrorJson(io, error);
+    throw error;
+  }
 
   try {
-    if (!Object.hasOwn(allowedActions, inputAction)) {
-      throw new NxdError('forbidden', 'action not allowed');
-    }
-
-    const entry = allowedActions[inputAction];
-
-    if (!entry.isValidArgs(inputArgs)) {
-      throw new NxdError('invalid', 'bad arguments');
-    }
-
-    io.stdout.write(`${JSON.stringify(await entry.action(ctx, inputArgs))}\n`);
+    const result = await entry.action(ctx, inputArgs);
+    io.stdout.write(`${JSON.stringify(result)}\n`);
     return 0;
   } catch (err) {
     // if error happens in the called function, propagate it to ctl.ts
     if (err instanceof NxdError) {
-      io.stdout.write(
-        `${JSON.stringify({ error: { kind: err.kind, message: err.message } })}\n`,
-      );
+      writeErrorJson(io, err);
     }
     throw err;
   }

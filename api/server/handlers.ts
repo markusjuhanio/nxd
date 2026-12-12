@@ -1,6 +1,17 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 
-import { NxdError } from '../../core/runtime/errors.ts';
+import { NxdError, type NxdErrorKind } from '../../core/runtime/errors.ts';
+
+const NXD_ERROR_STATUS: Record<NxdErrorKind, number> = {
+  conflict: 409,
+  failed: 500,
+  forbidden: 403,
+  invalid: 400,
+  limit: 409,
+  'not-found': 404,
+  unauthorized: 401,
+  usage: 400,
+};
 
 export const errorHandler = (
   error: Error | NxdError,
@@ -16,42 +27,19 @@ export const errorHandler = (
     request.log.error({ code: statusCode, name: error.name });
   }
 
-  if (isNxdError) {
-    switch (error.kind) {
-      case 'conflict':
-        reply.code(409).send({ error: error.message });
-        break;
-      case 'failed':
-        reply.code(500).send({ error: error.message });
-        break;
-      case 'invalid':
-        reply.code(400).send({ error: error.message });
-        break;
-      case 'limit':
-        reply.code(409).send({ error: error.message });
-        break;
-      case 'not-found':
-        reply.code(404).send({ error: error.message });
-        break;
-      case 'usage':
-        reply.code(400).send({ error: error.message });
-        break;
-      case 'unauthorized':
-        reply.code(401).send({ error: error.message });
-        break;
-      case 'forbidden':
-        reply.code(403).send({ error: error.message });
-        break;
-      default:
-        reply.code(500).send({ error: 'unexpected nxd error' });
-        break;
-    }
+  if (!isNxdError) {
+    reply.code(statusCode).send({
+      error: statusCode < 500 ? error.message : 'unexpected error',
+    });
     return;
   }
 
-  reply.code(statusCode).send({
-    error: statusCode < 500 ? error.message : 'unexpected error',
-  });
+  if (!Object.hasOwn(NXD_ERROR_STATUS, error.kind)) {
+    reply.code(500).send({ error: 'unexpected nxd error' });
+    return;
+  }
+
+  reply.code(NXD_ERROR_STATUS[error.kind]).send({ error: error.message });
 };
 
 export const notFoundHandler = (

@@ -401,6 +401,19 @@ Owner work order 2026-12-04 — move the service to post-quantum cryptography in
 7. **SSH post-quantum KEX** — verify `mlkem768x25519-sha256` (or another approved hybrid) is negotiated; SSH is the admin path, so no broad restriction until access recovery is certain. **done** 2026-12-05, commit `verify ssh negotiates post-quantum key exchange` — `sshd -T` lists `mlkem768x25519-sha256` first and `ssh -vv` on the Mac showed it negotiated to mini after `KexAlgorithms +mlkem768x25519-sha256` was added for `Host mini 192.168.0.99` in the Mac's `~/.ssh/config` (its default order put `ecdh-sha2-nistp256` first); no server-side `KexAlgorithms` restriction set (deferred until access recovery is certain).
 8. **Final documentation** — **done** 2026-12-05, commit `record the post-quantum migration in owner docs` — `06-technologies.md` gained `Asiakasvaatimukset ja epäonnistunut yhteys` (client minimums, failure = refused handshake, no fallback) and `Avainten kierto ja palautus` (every rotation/rollback: `wg-psk`, age recipient swap, `key_type` reissue, `curves`/`protocols` removal, SSH deferral, previous-tag deploy); pointer lines in `02`/`03`/`05`; checklist item 8 marked done. Record what is post-quantum protected, what stays classical or interim-hardened, which old backups stay classically encrypted, client requirements, TLS failure behavior, and every rollback/key-rotation procedure.
 
+## 13. Codebase boring-code cleanup
+
+**Model: SWE-2 Flash Max.**
+
+Owner-approved split 2026-12-12 after a full codebase boring-code scan (`.agents/reports/boring-code-scan.md` — scratch report; each task summary stays self-contained here). Six tasks in order; each task gets its own plan, independent change review, and commit. Cross-task constraints: zero behavior change for Tasks 13-1 to 13-5; Task 13-6 (`dnsdist.conf`) touches the live DNS path and needs live DNS verification and rollback planning; server deploy may wait until the TypeScript tasks finish unless a task changes `server/manifest`.
+
+- **13-1 `api/` and `commands/api/`** (3 files) — **done** 2026-12-12: `api/server/ctl.ts`, `api/server/handlers.ts`, `commands/api/api-ctl.ts` + `tests/api/server/handlers.test.ts` — flatten nesting, upfront guards, `NxdErrorKind` status lookup map.
+- **13-2 `commands/` CLI commands** (14 files) — flatten deep nesting and `if/else if` chains, remove thin single-use wrappers and hidden mutations across `commands/{users,checks,system}/` (including standalone `collect-evidence.mts`).
+- **13-3 `server/` deploy engine** (3 files) — `server/deploy.ts`, `server/deploy-scan.ts`, `server/deploy-apply.ts` — pass `cwd` explicitly instead of `process.chdir`, flatten `preflight`, `copyChanges`, `runPostActions`, and scan helpers.
+- **13-4 `core/` part 1: data and runtime foundations** (~17 files) — `core/{cdb,lists,pure,runtime,store}/` — flatten 3–5 level nesting, remove thin single-use wrappers and dummy sort adapters, make implicit state explicit.
+- **13-5 `core/` part 2: domains, checks and system** (~25 files) — `core/{profiles,users,partners,dnsdist,checks,system}/` — flatten 3–5 level nesting, remove thin wrappers and inverted callbacks, clean up hidden state and unhandled async paths.
+- **13-6 `server/dnsdist/dnsdist.conf`** (1 Lua file, live DNS path) — flatten 5–6 level FFI/response nesting, fix user rate-limit token consumption before account check, tighten error handling and tag clarity; requires live DNS verification on `mini`.
+
 ## Parked — no slot in the order
 
 - **Legal gates before opening to anyone outside the family** (`docs/plans/legal-checklist.md`): NIS2 duties — ask Kyberturvallisuuskeskus whether a small private free resolver is in scope, operator register, risk model (§1); terms of use before opening or charging (§5); ISP contract check (§3); business setup — toiminimi, payments, account privacy text, Pro "coming soon" page, DPA at the first business customer (§4, §6).

@@ -1,36 +1,37 @@
-## [2026-12-11 21:07] [nxd] [main] core boring domain refactor D11 — system services and live modules
+## [2026-12-12 08:57] [nxd] [main] boring-code cleanup 13-1 — api and api-ctl
 
-**Objective & Rationale**: owner request — complete the 11-task domain-folder boring-code refactor of `core/` with `core/system/` part 2.
+**Objective & Rationale**: owner request — record the 6-task codebase boring-code cleanup split in `docs/plans/roadmap.md` and complete Task 1 (`api/` and `commands/api/`).
 
 **Implementation Plan Summary**:
-- Plan: [core-boring-domain-11-system-services.md](file:///Users/markus/nxd/.agents/plans/core-boring-domain-11-system-services.md) — Complexity 2/10, owner pre-approved; `check-plan.sh` prints `plan ok`.
-- Clean `core/system/{caddy,command-list,events,status-page,status-stats,wireguard}.ts` with zero behavior change.
+- Plan: [boring-code-task-1-api.md](file:///Users/markus/.gemini/antigravity/brain/1d4df8ab-bbe1-40fb-b5ec-20f54f0e3e6a/boring-code-task-1-api.md) — Complexity 4/10, Plan review: 2 rounds (no findings), owner pre-approved.
+- Record the 6-task boring-code cleanup split in `docs/plans/roadmap.md` (`## 13. Codebase boring-code cleanup`) and flatten control flow/error handling in `api/server/ctl.ts`, `api/server/handlers.ts`, and `commands/api/api-ctl.ts`.
 
 **Walkthrough Summary**:
-- Removed redundant file headers across all six files, normalized `/* ... */` inline comments to `// ...` in `status-page.ts` and `status-stats.ts`, and replaced return ternaries in `events.ts`, `status-page.ts`, and `wireguard.ts` with explicit guard clauses.
-- Completes the D1–D11 domain-folder boring-code refactor series across all 83 `core/**/*.ts` files.
+- `api/server/ctl.ts`: hoisted `NODE_PATH` and `API_CTL_PATH` constants and added an early `r.code === 0` return while preserving `stderr: 'capture'` suppression and the generic fallback error.
+- `api/server/handlers.ts`: replaced the 8-case `switch` with `NXD_ERROR_STATUS` lookup and upfront `!isNxdError` / `!Object.hasOwn(...)` guards; added `tests/api/server/handlers.test.ts` via Fastify `app.inject`.
+- `commands/api/api-ctl.ts`: added `writeErrorJson`, replaced `args[0] as ActionKey` with `args.at(0)` + upfront guards, and narrowed `try/catch` to `entry.action(...)`.
 
 **Evidence**:
-- Verified: `check-plan.sh` prints `plan ok`, `node --check` clean, `tsc --noEmit`, `eslint .`, `prettier --check core/system/`, and `npm test` (801/801 passing).
-- Verified: independent change review (`full-review` profile) — round 1 no findings (`.agents/reports/verification-findings.md`).
-- Verified: owner ran `deploy` (`d6d1029`), `sudo file-check accept`, `check` (`network OK · machine OK`, `Files · OK`), and `deploy status` (`repo: d6d1029 · deployed: d6d1029`) on `mini` — owner output this session.
+- Verified: `node --check` clean on `api/server/{ctl,handlers}.ts` and `commands/api/api-ctl.ts`; `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check` on changed TS files, and `npm test` (805/805 passing).
+- Verified: independent change review (`full-review` profile) — round 1 had 1 low finding (roadmap file counts), fixed in `docs/plans/roadmap.md` (`.agents/reports/verification-findings.md`).
 
-**Execution Rules**: zero external behavior change; match `api/routes/` flat boring-code style and `api/server/ctl.ts` comment style; owner pre-approved.
+**Execution Rules**: zero behavior change for 13-1..13-5; 13-6 (`dnsdist.conf`) needs live DNS verification on `mini`.
 
 **Current Status / TODOs**:
-- [x] plan approval, implement D11, verification suite green, independent change review, commit + push
+- [x] plan approval, implement 13-1, local checks, independent change review, commit + push
+- [ ] owner deploy + health check on `mini` when convenient
 
 **Blockers**: None
 
-**Files Modified**: core/system/{caddy,command-list,events,status-page,status-stats,wireguard}.ts, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: /Users/markus/nxd/.agents/plans/core-boring-domain-11-system-services.md
-**Git Context**: base `f0e424d`
-**Cycle**: Started 2026-12-11 21:04; Finished 2026-12-11 21:07; Plan rounds -; Change rounds 1; Owner steps -/-
+**Files Modified**: api/server/{ctl,handlers}.ts, commands/api/api-ctl.ts, tests/api/server/handlers.test.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/.gemini/antigravity/brain/1d4df8ab-bbe1-40fb-b5ec-20f54f0e3e6a/boring-code-task-1-api.md
+**Git Context**: base `1f005d0`
+**Cycle**: Started 2026-12-12 08:57; Finished -; Plan rounds 2; Change rounds 1; Owner steps 0/5
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (`d6d1029`)
-**Deployed**: Yes (`d6d1029`)
-**Status**: Done
+**Pushed**: With this commit
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-12-11 21:23] [nxd] [main] cloud domain scanner — plan ready
 
