@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f2f2ef" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
   <title>nxd.fi</title>
   <script>
     (function () {
@@ -29,17 +29,17 @@
   </script>
   <style>
     @font-face {
-      font-family: "Roboto Condensed";
-      font-weight: 600;
+      font-family: "Jost";
+      font-weight: 400;
       font-display: swap;
-      src: url(/fonts/roboto-condensed-latin-600-normal.woff2) format("woff2")
+      src: url(/fonts/jost-latin-400-normal.woff2) format("woff2")
     }
 
     @font-face {
-      font-family: "Roboto Condensed";
-      font-weight: 700;
+      font-family: "Jost";
+      font-weight: 500;
       font-display: swap;
-      src: url(/fonts/roboto-condensed-latin-700-normal.woff2) format("woff2")
+      src: url(/fonts/jost-latin-500-normal.woff2) format("woff2")
     }
 
     @font-face {
@@ -58,49 +58,38 @@
 
     :root {
       color-scheme: dark;
-      --bg: #0a0a0a;
-      --card: #111;
+      --bg: #141414;
+      --card: #1c1c1c;
       --text: #e6e6e6;
       --soft: #bcbcbc;
       --muted: #8a8a8a;
-      --line: #262626;
-      --code: #050505;
+      --line: #2b2b2b;
+      --code: #0d0d0d;
       --codetext: #d0d0d0;
       --edge: #3a3a3a;
       --edge-hi: #6a6a6a;
-      --hover: #1a1a1a;
-      --track: #111;
-      --tab-on: #262626;
+      --hover: #242424;
       --accent: #e6e6e6;
-      --accent-ink: #0a0a0a;
-      --accent-soft: rgba(230, 230, 230, .1);
-      --shadow: none;
-      --focus: #fff;
-      --wrap: 960px
+      --accent-ink: #141414;
+      --wrap: 880px
     }
 
-    /* light mode follows the device setting */
     @media (prefers-color-scheme: light) {
       :root {
         color-scheme: light;
-        --bg: #f2f2ef;
-        --card: #fff;
-        --text: #161616;
-        --soft: #3d3d3d;
-        --muted: #6b6b68;
-        --line: #e6e6e2;
-        --code: #f5f5f3;
-        --codetext: #222;
-        --edge: #d6d6d2;
-        --edge-hi: #9a9a96;
-        --hover: #f5f5f3;
-        --track: #e6e6e2;
-        --tab-on: #fff;
-        --accent: #161616;
-        --accent-ink: #fff;
-        --accent-soft: rgba(22, 22, 22, .06);
-        --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 24px rgba(0, 0, 0, .05);
-        --focus: #161616
+        --bg: #f2f2f7;
+        --card: #ffffff;
+        --text: #1c1c1e;
+        --soft: #3a3a3c;
+        --muted: #6c6c70;
+        --line: #d5d5dc;
+        --code: #f2f2f7;
+        --codetext: #1c1c1e;
+        --edge: #c0c0c8;
+        --edge-hi: #8e8e93;
+        --hover: #f2f2f7;
+        --accent: #1c1c1e;
+        --accent-ink: #ffffff
       }
     }
 
@@ -115,12 +104,16 @@
     body {
       margin: 0;
       background-color: var(--bg);
-      background-image: linear-gradient(color-mix(in srgb, var(--line) 9%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--line) 30%, transparent) 1px, transparent 1px), radial-gradient(52% 62% at 50% -6%, var(--accent-soft), transparent 70%);
-      background-repeat: repeat;
-      background-size: 72px 72px, 72px 72px, 100% 100%;
       color: var(--text);
-      font: 15px/1.6 "Inter", system-ui, -apple-system, sans-serif;
+      font: 400 15px/1.65 "Inter", system-ui, -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased
+    }
+
+    h1,
+    .sec-title,
+    .card-top h2,
+    .brand {
+      font-family: "Jost", "Inter", system-ui, sans-serif
     }
 
     ::selection {
@@ -128,331 +121,56 @@
       color: var(--accent-ink)
     }
 
-    .top {
-      max-width: var(--wrap);
-      margin: 0 auto;
-      padding: 22px 20px 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px
-    }
-
-    .brand {
-      font-family: "Roboto Condensed", "Arial Narrow", sans-serif;
-      font-weight: 700;
-      font-size: 25px;
-      letter-spacing: .4px;
-      line-height: 1;
-      color: var(--text);
-      text-decoration: none
-    }
-
-    .brand .dot {
-      color: var(--accent)
-    }
-
-    .wrap {
-      max-width: var(--wrap);
-      margin: 0 auto;
-      padding: 0 20px 72px
-    }
-
-    /* headings Roboto Condensed, body text Inter */
-    h1,
-    .card h2,
-    .sec,
-    footer summary {
-      font-family: "Roboto Condensed", "Arial Narrow", sans-serif
-    }
-
-    .hero {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(280px, 350px);
-      align-items: end;
-      gap: 44px;
-      padding: 68px 0 42px
-    }
-
-    .hero h1 {
-      margin: 0;
-      max-width: 21ch;
-      font-size: clamp(38px, 5vw, 54px);
-      font-weight: 700;
-      line-height: 1.02;
-      letter-spacing: -.5px
-    }
-
-    /* terminal-like feature panel: visual chrome, same three facts */
-    .hero-panel {
-      overflow: hidden;
-      margin: 0 0 4px;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      box-shadow: var(--shadow)
-    }
-
-    .term-bar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      height: 34px;
-      padding: 0 14px;
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--line)
     }
 
-    .term-bar i {
-      width: 6px;
-      height: 6px;
-      border: 1px solid var(--edge-hi);
-      border-radius: 50%
-    }
-
-    .term-bar i:first-child {
-      background: var(--accent);
-      border-color: var(--accent)
-    }
-
-    .chips {
-      display: block;
-      margin: 0;
-      padding: 6px 0;
-      list-style: none
-    }
-
-    .chips li {
+    .topbar-inner {
+      max-width: var(--wrap);
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 54px;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 10px 16px;
-      color: var(--soft);
-      font: 600 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: .07em;
-      text-transform: uppercase
+      justify-content: space-between;
+      gap: 16px
     }
 
-    .chips li + li {
-      border-top: 1px solid var(--line)
+    .brand {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 18px;
+      letter-spacing: -0.02em
     }
 
-    .chips li::before {
-      content: ">";
-      color: var(--accent)
-    }
-
-    .sec {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin: 0 0 7px;
-      font-size: 27px;
-      font-weight: 700;
-      letter-spacing: .2px;
-      line-height: 1.15
-    }
-
-    .sec::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: var(--line)
-    }
-
-    .sec-sub {
-      margin: 0 0 20px;
-      color: var(--muted);
-      font-size: 14px
-    }
-
-    /* profile tabs: sharp segmented control, one card at a time with JS */
-    .tabs {
-      display: none;
-      flex-wrap: wrap;
-      gap: 2px;
-      width: fit-content;
-      max-width: 100%;
-      margin: 0 0 18px;
-      padding: 3px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: var(--track)
-    }
-
-    .tabs button {
-      border: 0;
-      border-radius: 7px;
-      padding: 8px 16px;
-      background: transparent;
-      color: var(--muted);
-      font: 600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: .04em;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: background .15s, color .15s
-    }
-
-    .tabs button:hover {
-      color: var(--text)
-    }
-
-    .tabs button[aria-selected="true"] {
-      background: var(--accent);
-      color: var(--accent-ink)
-    }
-
-    html.js .tabs {
-      display: flex
-    }
-
-    html.js .card {
-      display: none
-    }
-
-    html.js .card.on {
-      display: block
-    }
-
-    .card {
-      position: relative;
-      overflow: hidden;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 26px;
-      margin: 0 0 16px;
-      box-shadow: var(--shadow)
-    }
-
-    /* the recommended profile gets a subtle accent edge */
-    .card.rec {
-      border-color: color-mix(in srgb, var(--accent) 35%, var(--line))
-    }
-
-    .card h2 {
-      margin: 0;
-      font-size: 25px;
-      font-weight: 700;
-      line-height: 1.1
-    }
-
-    .desc {
-      margin: 8px 0 8px;
-      max-width: 74ch;
-      color: var(--soft);
-      font-size: 15px
-    }
-
-    .row {
-      display: grid;
-      grid-template-columns: 190px minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 9px 14px;
-      padding: 17px 0;
-      border-top: 1px solid var(--line)
-    }
-
-    .row .label {
-      grid-column: 1;
-      font: 600 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      text-transform: uppercase;
-      letter-spacing: .08em;
-      color: var(--text)
-    }
-
-    .row code {
-      grid-column: 2;
-      min-width: 0;
-      overflow-wrap: anywhere;
-      background: var(--code);
-      border: 1px solid var(--line);
-      border-radius: 7px;
-      padding: 8px 11px;
-      font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: var(--codetext)
-    }
-
-    .row button {
-      grid-column: 3
-    }
-
-    .row .btn {
-      grid-column: 3
-    }
-
-    .hint {
-      grid-column: 2 / 4;
-      margin: 0;
-      font-size: 12.5px;
-      line-height: 1.5;
+    .brand .dot {
       color: var(--muted)
     }
 
-    .row .btn + .hint {
-      grid-column: 2;
-      grid-row: 1
-    }
-
-    .btn {
-      display: inline-block;
-      background: var(--accent);
-      color: var(--accent-ink);
-      border: 1px solid transparent;
-      border-radius: 8px;
-      padding: 9px 17px;
-      font: 600 13px "Inter", system-ui, sans-serif;
-      text-decoration: none;
-      cursor: pointer;
-      transition: filter .15s
-    }
-
-    .btn:hover {
-      filter: brightness(1.07)
-    }
-
-    /* secondary actions (copy) stay ghost buttons */
-    button {
-      background: transparent;
-      color: var(--text);
-      border: 1px solid var(--edge);
-      border-radius: 8px;
-      padding: 8px 13px;
-      font: 600 13px "Inter", system-ui, sans-serif;
-      cursor: pointer;
-      transition: border-color .15s, background .15s
-    }
-
-    button:hover {
-      border-color: var(--edge-hi);
-      background: var(--hover)
-    }
-
-    .btn:focus-visible,
-    button:focus-visible,
-    a:focus-visible,
-    summary:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px
-    }
-
-    /* language segmented control */
     .lang {
-      display: flex;
-      gap: 0;
+      display: inline-flex;
       margin: 0;
-      padding: 2px;
+      padding: 3px;
       border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--track)
+      border-radius: 10px;
+      background: var(--card)
     }
 
     .lang button {
       border: 0;
-      border-radius: 6px;
-      padding: 5px 11px;
-      font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: .05em;
-      color: var(--muted)
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+      font: 500 12px/1 "Inter", system-ui, sans-serif;
+      cursor: pointer
     }
 
     .lang button:hover {
@@ -465,68 +183,234 @@
       color: var(--accent-ink)
     }
 
-    /* service totals from /stats.json; hidden until loaded (and without JavaScript) */
-    .stats {
+    .wrap {
+      max-width: var(--wrap);
+      margin: 0 auto;
+      padding: 0 24px 88px
+    }
+
+    .hero {
+      padding: 72px 0 56px;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(34px, 4.8vw, 50px);
+      font-weight: 400;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      max-width: 18ch
+    }
+
+    .hero-lead {
+      margin: 20px 0 0;
+      color: var(--soft);
+      max-width: 54ch;
+      font-size: 16px;
+      line-height: 1.6
+    }
+
+    .sec-title {
+      margin: 56px 0 18px;
+      font-size: 22px;
+      font-weight: 400;
+      letter-spacing: -0.01em
+    }
+
+    .tabs {
       display: none;
-      margin: 42px 0 0
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      gap: 4px;
+      margin-bottom: 16px
+    }
+
+    .tabs button {
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--soft);
+      padding: 10px 14px;
+      text-align: center;
+      font: 500 13.5px/1.2 "Inter", system-ui, sans-serif;
+      cursor: pointer;
+      transition: background .15s, color .15s
+    }
+
+    .tabs button:hover {
+      background: var(--hover);
+      color: var(--text)
+    }
+
+    .tabs button[aria-selected="true"] {
+      background: var(--accent);
+      color: var(--accent-ink)
+    }
+
+    html.js .tabs {
+      display: grid
+    }
+
+    html.js .card {
+      display: none
+    }
+
+    html.js .card.on {
+      display: block
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--card);
+      margin: 0 0 16px
+    }
+
+    .card-top {
+      padding: 24px 24px 20px;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .card-top h2 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 400;
+      letter-spacing: -0.01em
+    }
+
+    .card-desc {
+      margin: 8px 0 0;
+      color: var(--soft);
+      max-width: 66ch
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 190px minmax(0, 1fr) auto;
+      gap: 10px 16px;
+      align-items: center;
+      padding: 18px 24px;
+      border-top: 1px solid var(--line)
+    }
+
+    .card-top + .row {
+      border-top: 0
+    }
+
+    .row-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text)
+    }
+
+    .row code {
+      background: var(--code);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--codetext);
+      overflow-wrap: anywhere
+    }
+
+    .hint {
+      grid-column: 2 / 4;
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--muted)
+    }
+
+    .btn-primary {
+      display: inline-block;
+      justify-self: start;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 9px 18px;
+      font: 600 13px "Inter", system-ui, sans-serif;
+      text-decoration: none;
+      cursor: pointer
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--edge);
+      border-radius: 8px;
+      padding: 9px 16px;
+      font: 500 13px "Inter", system-ui, sans-serif;
+      cursor: pointer
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--edge-hi);
+      background: var(--hover)
+    }
+
+    .btn-primary:focus-visible,
+    .btn-ghost:focus-visible,
+    button:focus-visible,
+    a:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px
+    }
+
+    .stats {
+      display: none
     }
 
     .stats.on {
       display: block
     }
 
-    /* four periods in one data panel; the bar shows the blocked share */
     .stat-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr 1fr;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 1px;
-      overflow: hidden;
       background: var(--line);
       border: 1px solid var(--line);
-      border-radius: 12px;
-      box-shadow: var(--shadow)
+      border-radius: 14px;
+      overflow: hidden
     }
 
     .stat {
       background: var(--card);
-      padding: 17px 18px
+      padding: 18px 20px
     }
 
-    .stat .lbl {
-      display: block;
-      font: 600 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      text-transform: uppercase;
-      letter-spacing: .08em;
-      color: var(--muted)
-    }
-
-    .stat b {
-      display: block;
-      margin: 7px 0 2px;
-      font: 700 31px/1.15 "Roboto Condensed", "Arial Narrow", sans-serif;
-      letter-spacing: 0;
-      font-variant-numeric: tabular-nums
-    }
-
-    .stat .sub {
+    .stat-lbl {
       display: block;
       font-size: 12px;
       color: var(--muted)
     }
 
-    .stat .sub em {
-      font-style: normal;
-      font-weight: 600;
-      color: var(--accent)
+    .stat b {
+      display: block;
+      margin: 8px 0 4px;
+      font-family: "Jost", "Inter", system-ui, sans-serif;
+      font-size: 28px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em
+    }
+
+    .stat-sub {
+      font-size: 12.5px;
+      color: var(--muted)
     }
 
     .meter {
       display: block;
-      height: 3px;
-      margin: 11px 0 0;
-      background: var(--line);
-      border-radius: 99px;
-      overflow: hidden
+      height: 2px;
+      margin-top: 12px;
+      background: var(--line)
     }
 
     .meter i {
@@ -534,159 +418,80 @@
       height: 100%;
       width: 0;
       background: var(--accent);
-      border-radius: 99px;
       transition: width .6s ease
     }
 
     .upd {
-      margin: 13px 4px 0;
+      margin: 10px 0 0;
       font-size: 12px;
       color: var(--muted)
     }
 
     footer {
-      margin-top: 42px;
-      padding-top: 8px;
-      border-top: 1px solid var(--line);
-      font-size: 13px;
-      color: var(--muted)
+      margin-top: 56px
     }
 
-    footer p {
-      margin: 0 0 10px
+    .legal-list {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--card)
     }
 
-    footer a {
-      color: var(--text);
-      text-decoration-color: var(--edge-hi);
-      text-underline-offset: 2px
+    .legal-list details {
+      border-top: 1px solid var(--line)
     }
 
-    footer a:hover {
-      color: var(--accent)
+    .legal-list details:first-child {
+      border-top: 0
     }
 
-    footer details {
-      border-top: 1px solid var(--line);
-      padding: 4px 0
-    }
-
-    footer summary {
+    .legal-list summary {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      align-items: center;
+      padding: 15px 20px;
       cursor: pointer;
       list-style: none;
-      color: var(--text);
-      padding: 13px 0;
-      font-size: 19px;
-      font-weight: 700
+      font-size: 15px;
+      font-weight: 500
     }
 
-    footer summary::-webkit-details-marker {
+    .legal-list summary::-webkit-details-marker {
       display: none
     }
 
-    footer summary::after {
-      content: "›";
-      font-family: "Inter", system-ui, sans-serif;
-      font-size: 22px;
-      font-weight: 400;
+    .legal-list summary::after {
+      content: "+";
       color: var(--muted);
-      transition: transform .2s
+      font-size: 18px;
+      font-weight: 400
     }
 
-    footer details[open] summary::after {
-      transform: rotate(90deg)
+    .legal-list details[open] summary::after {
+      content: "−"
     }
 
-    footer details p {
-      margin: 0 0 10px
+    .legal-body {
+      padding: 0 20px 20px;
+      border-top: 1px solid var(--line);
+      color: var(--soft);
+      font-size: 14px
     }
 
-    footer details p:last-child {
-      margin-bottom: 6px
+    .legal-body p {
+      margin: 12px 0 0
     }
 
-    @media (max-width: 820px) {
-      .hero {
-        grid-template-columns: 1fr;
-        gap: 28px;
-        padding: 54px 0 36px
-      }
-
-      .hero h1 {
-        max-width: 16ch
-      }
-
-      .hero-panel {
-        max-width: 520px
-      }
+    .legal-body b {
+      color: var(--text);
+      font-weight: 600
     }
 
-    @media (max-width: 760px) {
-      .stat-grid {
-        grid-template-columns: 1fr 1fr
-      }
+    .legal-body a {
+      color: var(--text);
+      text-underline-offset: 2px
     }
-
-    @media (max-width: 620px) {
-      .hero {
-        padding-top: 44px
-      }
-
-      .row {
-        grid-template-columns: 1fr
-      }
-
-      .row .label,
-      .row code,
-      .row button,
-      .row .btn,
-      .row .btn + .hint,
-      .hint {
-        grid-column: 1 / -1;
-        grid-row: auto
-      }
-
-      .row .btn,
-      .row button {
-        width: 100%;
-        margin: 2px 0 0;
-        text-align: center
-      }
-
-      /* segmented control: one scrollable row — four equal segments
-         squeeze the longest label off its segment on phone widths */
-      html.js .tabs {
-        width: 100%;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        border-radius: 10px;
-        scrollbar-width: none
-      }
-
-      .tabs::-webkit-scrollbar {
-        display: none
-      }
-
-      .tabs button {
-        flex: 1 0 auto;
-        padding: 8px 12px;
-        white-space: nowrap;
-        line-height: 1.25
-      }
-
-      .card {
-        padding: 22px 18px
-      }
-
-      .stat b {
-        font-size: 25px
-      }
-    }
-
 
     html[data-lang="en"] .fi {
       display: none
@@ -696,161 +501,128 @@
       display: none
     }
 
+    @media (max-width: 760px) {
+      .hero {
+        padding: 48px 0 36px
+      }
+
+      .tabs {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .stat-grid {
+        grid-template-columns: 1fr 1fr
+      }
+    }
+
+    @media (max-width: 620px) {
+      .row {
+        grid-template-columns: 1fr;
+        padding: 16px 18px
+      }
+
+      .hint {
+        grid-column: 1
+      }
+
+      .btn-primary,
+      .btn-ghost {
+        width: 100%;
+        text-align: center
+      }
+    }
   </style>
 </head>
 
 <body>
-  <header class="top">
-    <a class="brand" href="/">nxd<span class="dot">.</span>fi</a>
-    <p class="lang">
-      <button type="button" data-set="en">EN</button>
-      <button type="button" data-set="fi">FI</button>
-    </p>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">nxd<span class="dot">.</span>fi</a>
+      <p class="lang">
+        <button type="button" data-set="en">EN</button>
+        <button type="button" data-set="fi">FI</button>
+      </p>
+    </div>
   </header>
+
   <main class="wrap">
     <section class="hero">
       <h1>
-        <span class="en">Private DNS that blocks ads, trackers and threats</span>
-        <span class="fi">Yksityinen DNS, joka estää mainokset, seurannan ja uhat</span>
+        <span class="en">DNS that blocks ads, trackers and threats.</span>
+        <span class="fi">DNS, joka estää mainokset, seurannan ja uhat.</span>
       </h1>
-      <!-- <div class="hero-panel">
-        <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i></div>
-        <ul class="chips">
-          <li><span class="en">Encrypted DNS</span><span class="fi">Salattu DNS</span></li>
-          <li><span class="en">Own resolver</span><span class="fi">Oma nimipalvelin</span></li>
-          <li><span class="en">Kids profile</span><span class="fi">Lasten profiili</span></li>
-        </ul>
-      </div> -->
+      <p class="hero-lead">
+        <span class="en">Recursive resolver with no query log storage and no third-party DNS forwarding.</span>
+        <span class="fi">Rekursiivinen nimipalvelin ilman kyselylokien tallennusta tai kolmannen osapuolen välitystä.</span>
+      </p>
     </section>
+
     <section>
-      <h2 class="sec"><span class="en">Profiles</span><span class="fi">Profiilit</span></h2>
-      <p class="sec-sub"><span class="en">Pick one and install it on your device.</span><span class="fi">Valitse profiili ja asenna se
-          laitteellesi.</span></p>
+      <h2 class="sec-title"><span class="en">Profiles</span><span class="fi">Profiilit</span></h2>
       <nav class="tabs" role="tablist">@@TABS@@</nav>
       @@CARDS@@
     </section>
+
     <section class="stats" aria-live="polite">
-      <h2 class="sec"><span class="en">Statistics</span><span class="fi">Tilastot</span></h2>
+      <h2 class="sec-title"><span class="en">Statistics</span><span class="fi">Tilastot</span></h2>
       <div class="stat-grid">
-        <div class="stat"><span class="lbl"><span class="en">Today</span><span class="fi">Tänään</span></span><b id="s-q0">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p0">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m0"></i></i></div>
-        <div class="stat"><span class="lbl"><span class="en">7 days</span><span class="fi">7 päivää</span></span><b id="s-q1">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p1">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m1"></i></i></div>
-        <div class="stat"><span class="lbl"><span class="en">30 days</span><span class="fi">30 päivää</span></span><b id="s-q2">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p2">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m2"></i></i></div>
-        <div class="stat"><span class="lbl"><span class="en">All time</span><span class="fi">Kaikki</span></span><b id="s-q3">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p3">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m3"></i></i></div>
+        <div class="stat"><span class="stat-lbl"><span class="en">Today</span><span class="fi">Tänään</span></span><b id="s-q0">0</b><span class="stat-sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p0">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m0"></i></i></div>
+        <div class="stat"><span class="stat-lbl"><span class="en">7 days</span><span class="fi">7 päivää</span></span><b id="s-q1">0</b><span class="stat-sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p1">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m1"></i></i></div>
+        <div class="stat"><span class="stat-lbl"><span class="en">30 days</span><span class="fi">30 päivää</span></span><b id="s-q2">0</b><span class="stat-sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p2">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m2"></i></i></div>
+        <div class="stat"><span class="stat-lbl"><span class="en">All time</span><span class="fi">Kaikki</span></span><b id="s-q3">0</b><span class="stat-sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p3">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m3"></i></i></div>
       </div>
-      <p class="upd"><span class="en">Whole service, since</span><span class="fi">Koko palvelu,</span> <span id="s-f"></span><span
-          class="fi"> alkaen</span>. <span class="en">Updated at</span><span class="fi">Päivitetty klo</span> <span id="s-t"></span>.</p>
+      <p class="upd"><span class="en">Whole service, since</span><span class="fi">Koko palvelu,</span> <span id="s-f"></span><span class="fi"> alkaen</span>. <span class="en">Updated at</span><span class="fi">Päivitetty klo</span> <span id="s-t"></span>.</p>
     </section>
+
     <footer>
-      <div class="en">
-        <p>Free, no guarantee. Rate limits apply, and the service may change, be limited or stop at any time. Contact:
-          <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>
-        </p>
-        <p>Filtering is best effort: some ads or sites may get through. The kids profile helps, but does not replace
-          parental controls on the device.</p>
+      <!-- Company details slot for future use: Toiminimi · Y-tunnus 0000000-0 · Osoite -->
+      <div class="legal-list">
         <details>
-          <summary>How it works</summary>
-          <p><b>Blocking.</b> Every app and website first asks DNS for the address of a name. If the name is on a
-            block list for your profile, the answer points nowhere, so the ad, tracker or harmful site never loads.</p>
-          <p><b>Encrypted.</b> iPhone, Mac and browsers use DNS over HTTPS (DoH), Android uses DNS over TLS (DoT).
-            Your lookups cannot be read or changed on the way, for example on public Wi-Fi.</p>
-          <p><b>Own resolver.</b> Names are resolved by our own server directly from each domain's name servers, not
-            through Google, Cloudflare or other DNS services.</p>
-          <p><b>Kids.</b> Google, Bing, DuckDuckGo and YouTube are answered with their safe versions (SafeSearch and
-            restricted mode), so the setting cannot be turned off in the browser.</p>
-          <p><b>Lists.</b> Hagezi (Pro, Threat Intelligence, Fake, Pop-Up Ads, DynDNS, NSFW, Gambling, NoSafeSearch, Bypass, Anti Piracy) and OISD Big, plus xRuffKez CTI threat intelligence and our own lists of Finnish ads, scams and adult sites (kids). Lists are updated four times a day.</p>
-          <p><b>Software.</b> Built on dnsdist (GPL-2.0), Unbound (BSD) and Caddy
-            (Apache-2.0); source code at <a href="https://github.com/PowerDNS">github.com/PowerDNS</a>, <a href="https://github.com/NLnetLabs">github.com/NLnetLabs</a> and <a href="https://github.com/caddyserver">github.com/caddyserver</a>.
-            Fonts: <a href="/fonts/LICENSE-inter.txt">Inter</a> (OFL-1.1), <a href="/fonts/LICENSE-roboto-condensed.txt">Roboto Condensed</a> (Apache-2.0).</p>
-          <p><b>Limits.</b> DNS cannot block ads that come from the same address as the content, such as most video
-            ads on YouTube. Apps that use their own DNS and VPNs bypass the setting.</p>
-          <p><b>Site not opening?</b> A blocked name simply does not load, and the browser shows a connection error
-            instead of a notice. Try another profile, for example Threats instead of Recommended. If a site is
-            blocked by mistake, email <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>.</p>
-          <p><b>Report a scam site.</b> Seen a scam or phishing site aimed at Finns? Email its address to
-            <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>. Every report is checked by hand before anything is blocked.</p>
+          <summary>
+            <span class="en">Privacy Policy (GDPR)</span>
+            <span class="fi">Tietosuojaseloste (GDPR)</span>
+          </summary>
+          <div class="legal-body">
+            <p class="en"><b>Controller.</b> Markus Ollonqvist, private individual in Finland (<a href="mailto:markus@nxd.fi">markus@nxd.fi</a>).</p>
+            <p class="en"><b>Data &amp; retention.</b> IP address, timestamp and profile are logged for abuse prevention and deleted within 24 hours (legitimate interest, GDPR Art. 6(1)(f)). Looked-up domains are not stored. Daily profile totals are kept for 90 days.</p>
+            <p class="en"><b>Location &amp; cookies.</b> All processing takes place on a server in Finland with no third-party DNS resolvers. No cookies or analytics are used.</p>
+            <p class="en"><b>Your rights.</b> You can request access, correction or erasure, or complain to the Finnish Data Protection Ombudsman (tietosuoja.fi).</p>
+            <p class="fi"><b>Rekisterinpitäjä.</b> Markus Ollonqvist, yksityishenkilö Suomessa (<a href="mailto:markus@nxd.fi">markus@nxd.fi</a>).</p>
+            <p class="fi"><b>Käsiteltävät tiedot ja säilytys.</b> IP-osoite, aikaleima ja käytetty profiili kirjataan väärinkäytön estämiseksi ja poistetaan enintään 24 tunnissa (oikeutettu etu, GDPR 6(1)(f)). Haettuja verkkotunnuksia ei tallenneta lainkaan. Profiileista säilytetään vain päiväkohtaiset kysely- ja estomäärät 90 päivää.</p>
+            <p class="fi"><b>Sijainti ja evästeet.</b> Kaikki käsittely tapahtuu Suomessa sijaitsevalla palvelimella ilman ulkopuolisia DNS-palveluja. Sivu ei aseta evästeitä eikä lataa analytiikkaa.</p>
+            <p class="fi"><b>Oikeutesi.</b> Voit pyytää pääsyä tietoihin, oikaisua tai poistoa, tai tehdä valituksen tietosuojavaltuutetulle (tietosuoja.fi).</p>
+          </div>
         </details>
         <details>
-          <summary>Privacy and terms</summary>
-          <p><b>Operator.</b> Markus Ollonqvist, a private individual in Finland. Contact: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
-          <p><b>Data processed.</b> Your IP address, the time and the profile you use are logged for preventing abuse.
-            The domain names you look up are filtered and answered, but not stored. For each profile we keep only daily
-            numbers: how many queries and how many were blocked.</p>
-          <p><b>Where.</b> All processing happens on our own server in Finland. IP addresses are not moved outside
-            Finland. Names are resolved by our own resolver, which asks each domain's own name servers directly. No
-            third-party DNS service (such as Google or Cloudflare) is used, and your IP address is not passed on.</p>
-          <p><b>Purpose and basis.</b> Running the service, troubleshooting and preventing abuse (legitimate interest,
-            GDPR Art. 6(1)(f)).</p>
-          <p><b>Retention.</b> IP addresses at most 24 hours, then deleted automatically. Looked-up domain names are not
-            stored at all. Daily numbers per profile are kept for 90 days. Data is not shared with anyone and not used for
-            advertising or profiling.</p>
-          <p><b>Cookies and tracking.</b> None. The page sets no cookies and loads no analytics. Your language choice is
-            remembered in your browser only.</p>
-          <p><b>Your rights.</b> You can ask for access, correction, erasure, or object to processing. IP addresses are deleted
-            within 24 hours, so requests must arrive within that time, and we may not be able to link data to you. You
-            can complain to the Finnish Data Protection Ombudsman (tietosuoja.fi).</p>
-          <p><b>Terms.</b> The service is free, provided as is, without any guarantee. Rate limits apply. The service
-            may be changed, limited or stopped at any time. Attacks, flooding and illegal use are not allowed. Abusive
-            addresses may be blocked.</p>
-        </details>
-      </div>
-      <div class="fi">
-        <p>Ilmainen, ei takuuta. Nopeusrajoitukset ovat voimassa, ja palvelua voidaan muuttaa, rajoittaa tai lopettaa
-          milloin tahansa. Yhteydenotto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
-        <p>Suodatus ei ole aukoton, ja osa mainoksista tai sivuista voi päästä läpi. Lasten profiili auttaa, mutta ei
-          korvaa laitteen omia lapsilukkoja.</p>
-        <details>
-          <summary>Miten se toimii</summary>
-          <p><b>Esto.</b> Jokainen sovellus ja sivusto kysyy ensin DNS:ltä nimen osoitteen. Jos nimi on profiilisi
-            estolistalla, vastaus ei johda minnekään, joten mainos, seurantakoodi tai haitallinen sivu ei lataudu.</p>
-          <p><b>Salattu.</b> iPhone, Mac ja selaimet käyttävät DNS over HTTPS -yhteyttä (DoH), Android DNS over TLS
-            -yhteyttä (DoT). Kyselyjä ei voi lukea eikä muuttaa matkalla, esimerkiksi julkisessa Wi-Fissä.</p>
-          <p><b>Oma nimipalvelin.</b> Nimet selvittää oma palvelimemme suoraan kunkin verkkotunnuksen
-            nimipalvelimilta, ei Googlen, Cloudflaren tai muun DNS-palvelun kautta.</p>
-          <p><b>Lapset.</b> Googleen, Bingiin, DuckDuckGo:hon ja YouTubeen vastataan niiden turvallisilla versioilla
-            (SafeSearch ja rajoitettu tila), joten asetusta ei voi kytkeä pois selaimessa.</p>
-          <p><b>Listat.</b> Hagezi (Pro, Threat Intelligence, Fake, Pop-Up Ads, DynDNS, NSFW, Gambling, NoSafeSearch, Bypass, Anti Piracy) ja OISD Big sekä xRuffKez CTI -uhkatieto ja omat listamme suomalaisista mainoksista,
-            huijauksista ja aikuissivuista (lapset). Listat päivittyvät neljästi päivässä.</p>
-          <p><b>Ohjelmat.</b> Palvelu käyttää ohjelmia dnsdist (GPL-2.0), Unbound (BSD) ja Caddy
-            (Apache-2.0); lähdekoodi: <a href="https://github.com/PowerDNS">github.com/PowerDNS</a>, <a href="https://github.com/NLnetLabs">github.com/NLnetLabs</a> ja <a href="https://github.com/caddyserver">github.com/caddyserver</a>.
-            Fontit: <a href="/fonts/LICENSE-inter.txt">Inter</a> (OFL-1.1), <a href="/fonts/LICENSE-roboto-condensed.txt">Roboto Condensed</a> (Apache-2.0).</p>
-          <p><b>Rajat.</b> DNS ei voi estää mainoksia, jotka tulevat samasta osoitteesta kuin sisältö, kuten useimpia
-            YouTuben videomainoksia. Sovellukset, joilla on oma DNS, ja VPN-yhteydet ohittavat asetuksen.</p>
-          <p><b>Eikö sivu aukea?</b> Estetty nimi ei vain lataudu, ja selain näyttää ilmoituksen sijaan yhteysvirheen.
-            Kokeile toista profiilia, esimerkiksi Uhkien estoa Suositellun sijaan. Jos sivu on estetty
-            vahingossa, laita viesti osoitteeseen <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>.</p>
-          <p><b>Ilmoita huijaussivu.</b> Näitkö suomalaisiin kohdistuvan huijaus- tai kalastelusivun? Lähetä sen osoite
-            osoitteeseen <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>. Jokainen ilmoitus tarkistetaan käsin ennen estoa.</p>
+          <summary>
+            <span class="en">Terms of Service</span>
+            <span class="fi">Käyttöehdot ja vastuunrajoitus</span>
+          </summary>
+          <div class="legal-body">
+            <p class="en"><b>Terms.</b> Free, provided as is without warranty. Rate limits apply and the service may change or stop at any time. Attacks, flooding and illegal use are prohibited.</p>
+            <p class="fi"><b>Palvelun luonne.</b> Palvelu on ilmainen ja tarjotaan sellaisenaan ilman takuuta saatavuudesta tai estojen aukottomuudesta. Nopeusrajoitukset ovat voimassa, ja palvelua voidaan muuttaa, rajoittaa tai se voidaan lopettaa milloin tahansa.</p>
+            <p class="fi"><b>Kielletty käyttö.</b> Hyökkäykset, kuormittaminen ja lainvastainen käyttö ovat kiellettyjä. Väärinkäyttäjien osoitteet voidaan estää.</p>
+          </div>
         </details>
         <details>
-          <summary>Tietosuoja ja käyttöehdot</summary>
-          <p><b>Ylläpitäjä.</b> Markus Ollonqvist, yksityishenkilö Suomessa. Yhteydenotto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
-          <p><b>Käsiteltävät tiedot.</b> IP-osoitteesi, aika ja käyttämäsi profiili kirjataan väärinkäytön estämiseksi.
-            Hakemasi verkkotunnukset suodatetaan ja niihin vastataan, mutta niitä ei tallenneta. Profiileista säilytetään
-            vain päiväkohtaiset luvut: kyselyjen ja estettyjen määrä.</p>
-          <p><b>Missä.</b> Kaikki käsittely tapahtuu omalla palvelimella Suomessa. IP-osoitteita ei siirretä Suomen
-            ulkopuolelle. Nimet selvittää oma palvelimemme kysymällä suoraan kunkin verkkotunnuksen nimipalvelimilta.
-            Ulkopuolista DNS-palvelua (kuten Google tai Cloudflare) ei käytetä, eikä IP-osoitettasi välitetä eteenpäin.</p>
-          <p><b>Tarkoitus ja peruste.</b> Palvelun ylläpito, vianetsintä ja väärinkäytön esto (oikeutettu etu, GDPR
-            6(1)(f)).</p>
-          <p><b>Säilytys.</b> IP-osoitteet enintään 24 tuntia, minkä jälkeen ne poistetaan automaattisesti. Haettuja
-            verkkotunnuksia ei tallenneta lainkaan. Profiilien päiväkohtaiset luvut säilytetään 90 päivää. Tietoja ei
-            luovuteta eteenpäin eikä käytetä mainontaan tai profilointiin.</p>
-          <p><b>Evästeet ja seuranta.</b> Ei lainkaan. Sivu ei aseta evästeitä eikä lataa analytiikkaa. Kielivalinta
-            muistetaan vain selaimessasi.</p>
-          <p><b>Oikeutesi.</b> Voit pyytää pääsyä tietoihin, oikaisua tai poistoa, tai vastustaa käsittelyä. IP-osoitteet
-            poistuvat 24 tunnissa, joten pyynnön on saavuttava sinä aikana, eikä tietojen yhdistäminen sinuun
-            välttämättä onnistu. Valituksen voit tehdä tietosuojavaltuutetulle (tietosuoja.fi).</p>
-          <p><b>Ehdot.</b> Palvelu on ilmainen ja tarjotaan sellaisenaan ilman takuuta. Nopeusrajoitukset ovat voimassa.
-            Palvelua voidaan muuttaa, rajoittaa tai lopettaa milloin tahansa. Hyökkäykset, kuormittaminen ja laiton
-            käyttö ovat kiellettyjä. Väärinkäyttäjien osoitteita voidaan estää.</p>
+          <summary>
+            <span class="en">How it works, lists &amp; licences</span>
+            <span class="fi">Miten se toimii, estolistat ja lisenssit</span>
+          </summary>
+          <div class="legal-body">
+            <p class="en"><b>Blocklists.</b> Hagezi (Pro, Threat Intelligence, Fake, Pop-Up Ads, DynDNS, NSFW, Gambling, NoSafeSearch, Bypass, Anti Piracy), OISD Big, xRuffKez CTI threat intelligence, plus our own lists of Finnish ads, scams and adult sites.</p>
+            <p class="en"><b>Software &amp; fonts.</b> Built on dnsdist (GPL-2.0), Unbound (BSD) and Caddy (Apache-2.0). Fonts: <a href="/fonts/LICENSE-inter.txt">Inter</a> (OFL-1.1), <a href="/fonts/LICENSE-jost.txt">Jost</a> (OFL-1.1).</p>
+            <p class="fi"><b>Estolistat.</b> Hagezi (Pro, Threat Intelligence, Fake, Pop-Up Ads, DynDNS, NSFW, Gambling, NoSafeSearch, Bypass, Anti Piracy), OISD Big, xRuffKez CTI -uhkatieto sekä omat listamme suomalaisista mainoksista, huijauksista ja aikuissivuista.</p>
+            <p class="fi"><b>Ohjelmistot ja fontit.</b> Palvelu käyttää ohjelmia dnsdist (GPL-2.0), Unbound (BSD) ja Caddy (Apache-2.0). Fontit: <a href="/fonts/LICENSE-inter.txt">Inter</a> (OFL-1.1), <a href="/fonts/LICENSE-jost.txt">Jost</a> (OFL-1.1).</p>
+          </div>
         </details>
       </div>
     </footer>
   </main>
+
   <script>
     (function () {
       var tabs = document.querySelectorAll('.tabs button'), cards = document.querySelectorAll('.card');
-      // hash is the bare profile name (kids) and card ids are p-<name> (p-kids), so no element matches the hash and the browser does not jump; show() picks the card
       function show(id) {
         if (!document.getElementById('p-' + id)) id = cards[0].id.slice(2);
         cards.forEach(function (c) { c.classList.toggle('on', c.id === 'p-' + id) });
@@ -865,24 +637,20 @@
       });
       show(location.hash.slice(1));
     })();
-    // service totals: /stats.json is rewritten every minute (numbers only)
     (function () {
       var box = document.querySelector('.stats');
       var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       function fmt(n) { return n.toLocaleString('fi-FI') }
       function draw(j) {
         var lang = document.documentElement.lang === 'fi' ? 'fi' : 'en';
-        // periods: today, 7 days, 30 days, all time
         j.p.forEach(function (x, i) {
           var pc = x.q ? Math.round(x.b * 100 / x.q) : 0;
           document.getElementById('s-q' + i).textContent = fmt(x.q);
           document.getElementById('s-p' + i).textContent = pc + ' %';
           document.getElementById('s-m' + i).style.width = pc + '%';
         });
-        // first day with stats: 4.11.2026 in Finnish, 4 Nov 2026 in English
         var f = j.from.split('-');
         document.getElementById('s-f').textContent = lang === 'fi' ? (+f[2]) + '.' + (+f[1]) + '.' + f[0] : (+f[2]) + ' ' + mon[f[1] - 1] + ' ' + f[0];
-        // Finnish writes times with a period (19.42), English with a colon (19:42)
         document.getElementById('s-t').textContent = lang === 'fi' ? j.updated.replace(':', '.') : j.updated;
         box.classList.add('on');
       }
