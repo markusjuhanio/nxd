@@ -412,7 +412,7 @@ Owner-approved split 2026-12-12 after a full codebase boring-code scan (`.agents
 - **13-3 `server/` deploy engine** (3 files) — **done** 2026-12-12: `server/deploy.ts`, `server/deploy-scan.ts`, `server/deploy-apply.ts` — pass `cwd` explicitly instead of `process.chdir`, flatten `preflight`, `copyChanges`, `runPostActions`, and scan helpers.
 - **13-4 `core/` part 1: data and runtime foundations** (~17 files) — `core/{cdb,lists,pure,runtime,store}/` — flatten 3–5 level nesting, remove thin single-use wrappers and dummy sort adapters, make implicit state explicit — **done** 2026-12-12.
 - **13-5 `core/` part 2: domains, checks and system** (~25 files) — `core/{profiles,users,partners,dnsdist,checks,system}/` — flatten 3–5 level nesting, remove thin wrappers and inverted callbacks, clean up hidden state and unhandled async paths — **done** 2026-12-12.
-- **13-6 `server/dnsdist/dnsdist.conf`** (1 Lua file, live DNS path) — flatten 5–6 level FFI/response nesting, fix user rate-limit token consumption before account check, tighten error handling and tag clarity; requires live DNS verification on `mini`.
+- **13-6 `server/dnsdist/dnsdist.conf`** (1 Lua file, live DNS path) — flatten 5–6 level FFI/response nesting, fix user rate-limit token consumption before account check, tighten error handling and tag clarity; requires live DNS verification on `mini` — **done** 2026-12-12.
 
 ## Parked — no slot in the order
 
