@@ -32,7 +32,7 @@ interface ProfileText {
 const PROFILE_TEXT: Record<string, ProfileText> = {
   ads: {
     descriptionEnglish: 'Blocks ads, trackers and pop-ups only.',
-    descriptionFinnish: 'Estää vain mainokset, seurannan ja ponnahdusikkunat.',
+    descriptionFinnish: 'Estää mainokset, seurannan ja ponnahdusikkunat.',
     shortNameEnglish: 'Ads',
     shortNameFinnish: 'Mainokset',
     titleEnglish: 'Ads and trackers',
@@ -62,11 +62,11 @@ const PROFILE_TEXT: Record<string, ProfileText> = {
     descriptionEnglish:
       'Blocks malware, phishing, scams and fake sites only. Ads are not blocked.',
     descriptionFinnish:
-      'Estää vain haittaohjelmat, kalastelun, huijaukset ja valesivut. Mainoksia ei estetä.',
+      'Estää haittaohjelmat, kalastelun, huijaukset ja valesivut. Mainoksia ei estetä.',
     shortNameEnglish: 'Threats',
-    shortNameFinnish: 'Uhkien esto',
+    shortNameFinnish: 'Uhat',
     titleEnglish: 'Threats',
-    titleFinnish: 'Uhkien esto',
+    titleFinnish: 'Uhat',
   },
 };
 
