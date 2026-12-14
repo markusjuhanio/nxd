@@ -10,11 +10,11 @@ const fastify = Fastify({
   logger: true,
 });
 
-const authDb = openAuthStore(config.authDb);
-fastify.decorate('authDb', authDb);
-
 fastify.setErrorHandler(errorHandler);
 fastify.setNotFoundHandler(notFoundHandler);
+
+const authDb = openAuthStore(config.authDb);
+fastify.decorate('authDb', authDb);
 
 for (const route of [...systemRoutes, ...userRoutes]) {
   await fastify.register(route, { prefix: '/api' });
