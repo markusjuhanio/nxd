@@ -31,8 +31,8 @@ void test('writePublicStats page on writes the totals JSON', () => {
   const { ctx } = makeCtx(
     {
       stats: {
-        '2026-11-13': '_all 100 5\n',
-        '2026-11-14': 'a/b 7 1\n_all 50 10\n',
+        '2026-11-13': '_all 100 5 2\n',
+        '2026-11-14': 'a/b 7 1 1\n_all 50 10 3\n',
       },
     },
     NOW,
@@ -45,8 +45,8 @@ void test('writePublicStats page on writes the totals JSON', () => {
   assert.equal(
     readFileSync(target, 'utf8'),
     '{"updated":"12:00","from":"2026-11-13","p":[' +
-      '{"q":50,"b":10},{"q":150,"b":15},{"q":150,"b":15},' +
-      '{"q":150,"b":15}]}\n',
+      '{"q":50,"b":10,"t":3},{"q":150,"b":15,"t":5},{"q":150,"b":15,"t":5},' +
+      '{"q":150,"b":15,"t":5}]}\n',
   );
   assert.equal(statSync(target).mode & 0o777, 0o644);
   assert.equal(statSync(ctx.nxdPublicDir).mode & 0o777, 0o755);
@@ -65,8 +65,8 @@ void test('writePublicStats prints full counts above six digits', () => {
   assert.equal(
     readFileSync(target, 'utf8'),
     '{"updated":"12:00","from":"2026-11-14","p":[' +
-      '{"q":1234567,"b":42},{"q":1234567,"b":42},' +
-      '{"q":1234567,"b":42},{"q":1234567,"b":42}]}\n',
+      '{"q":1234567,"b":42,"t":0},{"q":1234567,"b":42,"t":0},' +
+      '{"q":1234567,"b":42,"t":0},{"q":1234567,"b":42,"t":0}]}\n',
   );
 });
 

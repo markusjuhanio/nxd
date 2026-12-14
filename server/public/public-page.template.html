@@ -567,10 +567,10 @@
     <section class="stats" aria-live="polite">
       <h2 class="sec-title"><span class="en">Statistics</span><span class="fi">Tilastot</span></h2>
       <div class="stat-grid">
-        <div class="stat"><span class="stat-lbl"><span class="en">Today</span><span class="fi">Tänään</span></span><b id="s-q0">0</b><span class="stat-sub"><em id="s-p0">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m0"></i></i></div>
-        <div class="stat"><span class="stat-lbl"><span class="en">7 days</span><span class="fi">7 päivää</span></span><b id="s-q1">0</b><span class="stat-sub"><em id="s-p1">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m1"></i></i></div>
-        <div class="stat"><span class="stat-lbl"><span class="en">30 days</span><span class="fi">30 päivää</span></span><b id="s-q2">0</b><span class="stat-sub"><em id="s-p2">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m2"></i></i></div>
-        <div class="stat"><span class="stat-lbl"><span class="en">All time</span><span class="fi">Kaikki</span></span><b id="s-q3">0</b><span class="stat-sub"><em id="s-p3">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m3"></i></i></div>
+        <div class="stat"><span class="stat-lbl"><span class="en">Today</span><span class="fi">Tänään</span></span><b id="s-q0">0</b><span class="stat-sub"><em id="s-p0">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span> · <em id="s-th0">0</em> <span class="en">threats</span><span class="fi">uhkaa</span></span><i class="meter" aria-hidden="true"><i id="s-m0"></i></i></div>
+        <div class="stat"><span class="stat-lbl"><span class="en">7 days</span><span class="fi">7 päivää</span></span><b id="s-q1">0</b><span class="stat-sub"><em id="s-p1">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span> · <em id="s-th1">0</em> <span class="en">threats</span><span class="fi">uhkaa</span></span><i class="meter" aria-hidden="true"><i id="s-m1"></i></i></div>
+        <div class="stat"><span class="stat-lbl"><span class="en">30 days</span><span class="fi">30 päivää</span></span><b id="s-q2">0</b><span class="stat-sub"><em id="s-p2">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span> · <em id="s-th2">0</em> <span class="en">threats</span><span class="fi">uhkaa</span></span><i class="meter" aria-hidden="true"><i id="s-m2"></i></i></div>
+        <div class="stat"><span class="stat-lbl"><span class="en">All time</span><span class="fi">Kaikki</span></span><b id="s-q3">0</b><span class="stat-sub"><em id="s-p3">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span> · <em id="s-th3">0</em> <span class="en">threats</span><span class="fi">uhkaa</span></span><i class="meter" aria-hidden="true"><i id="s-m3"></i></i></div>
       </div>
       <p class="upd"><span class="en">Whole service, since</span><span class="fi">Koko palvelu,</span> <span id="s-f"></span><span class="fi"> alkaen</span>. <span class="en">Updated at</span><span class="fi">Päivitetty klo</span> <span id="s-t"></span>.</p>
     </section>
@@ -648,6 +648,7 @@
           var pc = x.q ? Math.round(x.b * 100 / x.q) : 0;
           document.getElementById('s-q' + i).textContent = fmt(x.q);
           document.getElementById('s-p' + i).textContent = pc + ' %';
+          document.getElementById('s-th' + i).textContent = fmt(x.t || 0);
           document.getElementById('s-m' + i).style.width = pc + '%';
         });
         var f = j.from.split('-');

@@ -54,12 +54,16 @@ export const writePublicStats = (context: ServerContext): void => {
     const totals = sumStatsByKey(context, dayCount, nowMilliseconds).get(
       '_all',
     );
-    parts.push(`{"q":${totals?.queries ?? 0},"b":${totals?.blocked ?? 0}}`);
+    parts.push(
+      `{"q":${totals?.queries ?? 0},"b":${totals?.blocked ?? 0},"t":${totals?.threats ?? 0}}`,
+    );
   }
 
   // all time: every glob-matched daily file's _all
   const allTime = readAllTimeStatsTotals(context);
-  parts.push(`{"q":${allTime.queries},"b":${allTime.blocked}}`);
+  parts.push(
+    `{"q":${allTime.queries},"b":${allTime.blocked},"t":${allTime.threats}}`,
+  );
 
   // one JSON line, trailing newline, written atomically
   const outputText = `{"updated":"${formatLocalTime(nowMilliseconds)}","from":"${firstStatsDate}","p":[${parts.join(',')}]}\n`;

@@ -44,8 +44,8 @@ void test('public-stats page on → silent, stats.json written, exit 0', async (
   assert.equal(
     readFileSync(target, 'utf8'),
     '{"updated":"12:00","from":"2026-11-14","p":[' +
-      '{"q":50,"b":10},{"q":50,"b":10},{"q":50,"b":10},' +
-      '{"q":50,"b":10}]}\n',
+      '{"q":50,"b":10,"t":0},{"q":50,"b":10,"t":0},{"q":50,"b":10,"t":0},' +
+      '{"q":50,"b":10,"t":0}]}\n',
   );
   assert.equal(statSync(target).mode & 0o777, 0o644);
 });
