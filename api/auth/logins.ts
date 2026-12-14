@@ -3,7 +3,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import { isValidAccountId, isValidEmail } from '../../core/pure/validate.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { hashPassword } from './password.ts';
-import { insertLoginRow, type LoginRow, UserRole } from './tables/logins.ts';
+import {
+  insertLoginRow,
+  loginExists,
+  type LoginRow,
+  UserRole,
+} from './tables/logins.ts';
 
 export const addLogin = async (
   db: DatabaseSync,
@@ -27,6 +32,13 @@ export const addLogin = async (
   const normalizedEmail = email.trim().toLowerCase();
   if (!isValidEmail(normalizedEmail)) {
     throw new NxdError('invalid', `invalid email: ${email}`);
+  }
+
+  if (loginExists(db, normalizedEmail)) {
+    throw new NxdError(
+      'conflict',
+      `login with email ${normalizedEmail} already exists`,
+    );
   }
 
   const passwordHash = await hashPassword(password);

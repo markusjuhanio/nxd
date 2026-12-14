@@ -1,7 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-import { NxdError } from '../../../core/runtime/errors.ts';
-
 export const LOGINS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS logins (
   email TEXT PRIMARY KEY CHECK (email = lower(email)),
@@ -31,15 +29,11 @@ export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 export const insertLoginRow = (db: DatabaseSync, row: LoginRow): void => {
   const { account_id, created_at, email, password_hash, role } = row;
 
-  const loginExists = db
-    .prepare('SELECT 1 FROM logins WHERE email = ?')
-    .get(email);
-
-  if (loginExists) {
-    throw new NxdError('conflict', `login with email ${email} already exists`);
-  }
-
   db.prepare(
     'INSERT INTO logins (account_id, created_at, email, password_hash, role) VALUES (?, ?, ?, ?, ?)',
   ).run(account_id, created_at, email, password_hash, role);
+};
+
+export const loginExists = (db: DatabaseSync, email: string): boolean => {
+  return !!db.prepare('SELECT 1 FROM logins WHERE email = ?').get(email);
 };
