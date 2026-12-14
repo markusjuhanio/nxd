@@ -12,7 +12,7 @@ import {
 import { NxdError } from '../core/runtime/errors.ts';
 import { openStore } from './auth/db.ts';
 import { addLogin } from './auth/logins.ts';
-import { promptPassword } from './auth/password.ts';
+import { promptConfirmedPassword } from './auth/password.ts';
 import { UserRole } from './auth/tables/logins.ts';
 import { config } from './server/config.ts';
 
@@ -47,7 +47,7 @@ const allowedActions: {
       db: DatabaseSync,
       [accountId, email, role = UserRole.AccountAdmin]: string[],
     ) => {
-      const password = await promptPassword('enter password: ');
+      const password = await promptConfirmedPassword();
       await addLogin(db, { accountId, email, password, role });
     },
     isValidArgs: (args: string[]) =>

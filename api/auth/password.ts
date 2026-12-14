@@ -1,6 +1,8 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
+import { NxdError } from '../../core/runtime/errors.ts';
+
 const scryptAsync = promisify(scrypt);
 const KEY_LENGTH = 64;
 
@@ -29,8 +31,8 @@ export const verifyPassword = async (
 };
 
 // helper to prompt the user for a password on the CLI
-export const promptPassword = (label: string): Promise<string> =>
-  new Promise((resolve, reject) => {
+const promptPassword = (label: string): Promise<string> => {
+  return new Promise((resolve, reject) => {
     process.stdout.write(label);
 
     const stdin = process.stdin;
@@ -69,3 +71,15 @@ export const promptPassword = (label: string): Promise<string> =>
 
     stdin.on('data', onData);
   });
+};
+
+export const promptConfirmedPassword = async (): Promise<string> => {
+  const first = await promptPassword('enter password: ');
+  const second = await promptPassword('confirm password: ');
+
+  if (first !== second) {
+    throw new NxdError('conflict', 'passwords do not match');
+  }
+
+  return first;
+};
