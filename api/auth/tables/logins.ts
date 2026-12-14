@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import { requireText } from '../../../core/store/guards.ts';
+
 export const LOGINS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS logins (
   email TEXT PRIMARY KEY CHECK (email = lower(email)),
@@ -11,10 +13,16 @@ CREATE TABLE IF NOT EXISTS logins (
 `;
 
 export interface LoginRow {
-  account_id: string;
-  created_at: string;
+  accountId: string;
+  createdAt: string;
   email: string;
-  password_hash: string;
+  passwordHash: string;
+  role: UserRole;
+}
+
+export interface LoggedUser {
+  accountId: string;
+  email: string;
   role: UserRole;
 }
 
@@ -27,11 +35,24 @@ export const UserRole = {
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
 export const insertLoginRow = (db: DatabaseSync, row: LoginRow): void => {
-  const { account_id, created_at, email, password_hash, role } = row;
+  const { accountId, createdAt, email, passwordHash, role } = row;
 
   db.prepare(
     'INSERT INTO logins (account_id, created_at, email, password_hash, role) VALUES (?, ?, ?, ?, ?)',
-  ).run(account_id, created_at, email, password_hash, role);
+  ).run(accountId, createdAt, email, passwordHash, role);
+};
+
+export const listLoginRows = (db: DatabaseSync): LoginRow[] => {
+  return db
+    .prepare('SELECT * FROM logins')
+    .all()
+    .map((row: Record<string, unknown>): LoginRow => ({
+      accountId: requireText(row.account_id),
+      createdAt: requireText(row.created_at),
+      email: requireText(row.email),
+      passwordHash: requireText(row.password_hash),
+      role: requireText(row.role),
+    }));
 };
 
 export const loginExists = (db: DatabaseSync, email: string): boolean => {

@@ -11,7 +11,7 @@ import {
 } from '../core/pure/validate.ts';
 import { NxdError } from '../core/runtime/errors.ts';
 import { openStore } from './auth/db.ts';
-import { addLogin } from './auth/logins.ts';
+import { addLogin, listLogins } from './auth/logins.ts';
 import { promptConfirmedPassword } from './auth/password.ts';
 import { UserRole } from './auth/tables/logins.ts';
 import { config } from './server/config.ts';
@@ -38,7 +38,7 @@ if (userInfo().username !== 'nxd-api') {
 
 const allowedActions: {
   [key: string]: {
-    fn: (db: DatabaseSync, args: string[]) => Promise<void>;
+    fn: (db: DatabaseSync, args: string[]) => Promise<void> | void;
     isValidArgs: (args: string[]) => boolean;
   };
 } = {
@@ -55,6 +55,13 @@ const allowedActions: {
       isValidAccountId(args[0]) &&
       isValidEmail(args[1]) &&
       (args.length === 2 || isValidRole(args[2])),
+  },
+  'list-logins': {
+    fn: (db: DatabaseSync) => {
+      const logins = listLogins(db);
+      console.log(JSON.stringify(logins));
+    },
+    isValidArgs: (args: string[]) => args.length === 0,
   },
 };
 

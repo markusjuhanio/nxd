@@ -5,6 +5,7 @@ import { NxdError } from '../../core/runtime/errors.ts';
 import { hashPassword } from './password.ts';
 import {
   insertLoginRow,
+  listLoginRows,
   loginExists,
   type LoginRow,
   UserRole,
@@ -46,12 +47,16 @@ export const addLogin = async (
   const createdAt = new Date().toISOString();
 
   const loginRow: LoginRow = {
-    account_id: accountId,
-    created_at: createdAt,
+    accountId,
+    createdAt,
     email: normalizedEmail,
-    password_hash: passwordHash,
-    role: role,
+    passwordHash,
+    role,
   };
 
   insertLoginRow(db, loginRow);
+};
+
+export const listLogins = (db: DatabaseSync): LoginRow[] => {
+  return listLoginRows(db);
 };
