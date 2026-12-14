@@ -75,6 +75,7 @@ SYSTEM
 
 AUTH-CTL
   add-login <account id> <email> [role] · create a new login
+  list-logins · lists all logins
 `;
   assert.equal(COMMAND_LIST_TEXT, expected);
 });

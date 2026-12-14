@@ -65,4 +65,5 @@ SYSTEM
 
 AUTH-CTL
   add-login <account id> <email> [role] · create a new login
+  list-logins · lists all logins
 `;
