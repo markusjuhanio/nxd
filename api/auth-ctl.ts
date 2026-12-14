@@ -10,7 +10,7 @@ import {
   isValidRole,
 } from '../core/pure/validate.ts';
 import { NxdError } from '../core/runtime/errors.ts';
-import { openStore } from './auth/db.ts';
+import { openAuthStore } from './auth/db.ts';
 import { addLogin, listLogins } from './auth/logins.ts';
 import { promptConfirmedPassword } from './auth/password.ts';
 import { UserRole } from './auth/tables/logins.ts';
@@ -75,7 +75,7 @@ if (!allowedAction.isValidArgs(args)) {
   throw new NxdError('invalid', 'bad arguments');
 }
 
-const db = openStore(config.authDb);
+const db = openAuthStore(config.authDb);
 
 try {
   await allowedAction.fn(db, args);

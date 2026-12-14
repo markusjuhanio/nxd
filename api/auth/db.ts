@@ -8,7 +8,7 @@ import { AUTH_STORE_SCHEMA } from './schema.ts';
 
 const BUSY_TIMEOUT_MILLISECONDS = 5000;
 
-export const openStore = (
+export const openAuthStore = (
   path: string,
   options?: { timeout?: number },
 ): DatabaseSync => {

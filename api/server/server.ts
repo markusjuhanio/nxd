@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 
-import { openStore } from '../auth/db.ts';
+import { openAuthStore } from '../auth/db.ts';
 import { systemRoutes } from '../routes/systemRoutes.ts';
 import { userRoutes } from '../routes/userRoutes.ts';
 import { config } from './config.ts';
@@ -10,7 +10,7 @@ const fastify = Fastify({
   logger: true,
 });
 
-const authDb = openStore(config.authDb);
+const authDb = openAuthStore(config.authDb);
 fastify.decorate('authDb', authDb);
 
 fastify.setErrorHandler(errorHandler);
