@@ -15,31 +15,25 @@
 **Evidence**:
 - Verified: `fnm exec --using=.node-version -- npm run check` (`tsc --noEmit`, `eslint .`, `prettier --check .`, `node --test tests/` — 814/814 passing).
 - Verified: independent change review (`full-review`) — round 1 had 4 low findings (all fixed), round 2 returned `no findings` (`.agents/reports/verification-findings.md`).
-- Unverified: live `dnsdist` execution on `mini` (`deploy`, `file-check accept && check`, `usage` pending after push).
+- Verified: live `mini` run (owner output) — `deploy` → `deployed 2819539`, `file-check accept && check` → `== mini 20:56 == network OK · machine OK` (`Services · OK (4/4)`, `Files · OK`), `usage` → `queries · block · threat · account / profile` (`TOTAL`: `18,836 · 8% · 0 · all (incl. stats off, deleted)`).
 
 **Execution Rules**: None
 
 **Current Status / TODOs**:
 - [x] plan approval, implementation, local checks, independent change review
-- [ ] commit, push, and run 3 owner verification steps on `mini`
+- [x] commit, push, and run 3 owner verification steps on `mini`
 
 **Blockers**: None
 
 **Files Modified**: commands/users/usage.ts, core/dnsdist/stats.ts, core/dnsdist/usage.ts, server/dnsdist/dnsdist.conf, tests/core/dnsdist/stats.test.ts, tests/core/dnsdist/usage.test.ts, tests/commands/users/usage.test.ts, tests/commands/api/api-ctl.test.ts, docs/ki/conventions.md, docs/ki/core/01-shared-core.md, docs/ki/server/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/manual/03-troubleshooting.md, docs/work-log.md
 **Plan**: /Users/markus/.gemini/antigravity/brain/e403f89a-4e92-4abf-9189-f7f9683be138/threat-stats-count.md
-**Git Context**: base `a8f4afc`
-**Cycle**: Started 2026-12-14 20:44; Finished -; Plan rounds 3; Change rounds 2; Owner steps 0/3
+**Git Context**: `2819539 add anonymous threat-block counts to daily stats` (base `a8f4afc`)
+**Cycle**: Started 2026-12-14 20:44; Finished 2026-12-14 20:56; Plan rounds 3; Change rounds 2; Owner steps 3/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-12 14:40] [nxd] [main] boring-code cleanup 13-6 — server/dnsdist/dnsdist.conf
-- Base commit: `bf05dc4` → `269decf`
-- Plan artifact: `boring-code-task-6-dnsdist.md` (Plan rounds: 2)
-- Status: Done (review rounds: 1, no findings; deployed `269decf` on `mini`, 6/6 owner steps passed)
-- Checks: `tsc --noEmit` (0 errors), `eslint .` (0 errors), `npm test` (813/813 passing)
+**Pushed**: Yes (2819539)
+**Deployed**: Yes (2819539)
+**Status**: Done
 
 ## [2026-12-12 10:09] [nxd] [main] boring-code cleanup 13-3 — server/ deploy engine
 
