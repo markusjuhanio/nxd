@@ -1,90 +1,94 @@
 # nxd
 
-A self-hosted, multi-tenant encrypted DNS service — DNS-over-HTTPS and DNS-over-TLS with per-profile ad/tracker/malware filtering — running in production on a Debian home server. Written in TypeScript on Node.js 26.
+A self-hosted encrypted DNS service for multiple users and devices, running on a Debian home server. It supports DNS-over-HTTPS (DoH) and DNS-over-TLS (DoT) with per-profile filtering for ads, trackers, and malware. Written in TypeScript on Node.js 26.
 
 ## Overview
 
-nxd serves DNS to a household today and is designed as the foundation of a commercial DNS service: every device gets encrypted DNS with its own credentials, every user gets filter profiles, and every account gets quotas and rate limits.
+nxd serves DNS for a household today and is built to grow into a multi-customer service. Each device gets encrypted DNS with its own credentials, each user gets filter profiles, and each account gets usage quotas and rate limits.
 
-- **Encrypted DNS everywhere** — one secret name per profile is the credential for both DoH (`https://<sni>/dns-query`, iOS `.mobileconfig` profiles, browsers) and DoT (`<sni>` FQDN, Android Private DNS); plain DNS on LAN/VPN source ranges. The DoH URL is portless, so every client dials `:443` — Caddy's wildcard `/dns-query` route proxies pooled h2c to dnsdist `127.0.0.1:8053` with the client SNI in the `x-nxd-sni` header.
-- **Profile-based filtering** — `default`, `ads`, `threat`, `kids` profiles over 8 blocklist categories fed by 12 remote feeds and 3 local lists (HaGeZi, OISD and CTI feeds, plus local Finnish ad/threat/kids lists); `add-user` also creates an unfiltered `none` profile.
-- **Own-domain rules** — allow/deny entries at account, user and profile level, with allow-beats-deny resolution.
-- **Kids profile** — SafeSearch spoofing for Google/Bing/DuckDuckGo/YouTube, adult/gambling/piracy/DoH-bypass lists, iCloud Private Relay blocking.
-- **Privacy by design** — no per-query logs anywhere; daily per-profile counters are the only query data. The public stats page shows service totals only.
-- **Full CLI lifecycle** — 44 documented commands for provisioning, secret rotation, usage stats, backups, health checks and live debugging.
+- **Encrypted DNS everywhere** — each profile has one secret domain name used for both DoH (`https://<name>/dns-query` in browsers and iOS `.mobileconfig` profiles) and DoT (`<name>` in Android Private DNS). Plain DNS works on local network (LAN) and VPN addresses. All DoH traffic uses standard HTTPS port 443 through Caddy.
+- **Profile-based filtering** — built-in `default`, `ads`, `threat`, and `kids` profiles cover 8 blocklist categories from 12 remote feeds and 3 local lists (HaGeZi, OISD, CTI, and local Finnish lists).
+- **Custom domain rules** — allow or block specific domains per account, user, or profile. Allow rules take priority over block rules.
+- **Kids profile** — forces SafeSearch on Google, Bing, DuckDuckGo, and YouTube, blocks adult, gambling, piracy, and other encrypted DNS providers, and blocks iCloud Private Relay.
+- **Privacy by design** — no individual DNS queries are logged. Only daily query counts per profile are stored, and the public status page shows service totals only.
+- **Command-line management** — CLI commands for managing users and profiles, rotating credentials, checking usage and health, running backups, and live debugging.
 
 ## History
 
-- The DNS service started as a plain Pi-hole install on the home network — no Caddy, dnsdist or unbound — and ran there for a few years.
-- In fall 2026 it was extended for use outside the home: first a Tailscale VPN into the home LAN, then DoH/DoT access through Caddy, dnsdist, Pi-hole and unbound.
-- The automation was first written in bash with Claude, then ported to TypeScript with Devin, and is now developed with Antigravity. The core infrastructure is AI-driven; the planned API and clients will be written more by hand.
-- Pi-hole was removed for scalability: its rules live in `gravity.db`, a mutable database every node would have to copy and keep in sync, and its ECS client mapping caps the user count. The versioned CDB bundle replaces it — one control plane builds read-only files that any number of dnsdist nodes can serve.
+- The DNS service started as a simple Pi-hole setup on a home network and ran there for a few years.
+- In fall 2026, it was expanded for use outside the home: first with a Tailscale VPN, then with DoH and DoT access through Caddy, dnsdist, Pi-hole, and unbound.
+- The automation started as bash scripts (written with Claude), moved to TypeScript (with Devin), and is now developed with Antigravity. Core infrastructure is AI-assisted; the API is written more by hand, and the planned web clients will be too.
+- Pi-hole was replaced to support growth. Its rules live in a single database (`gravity.db`) that every server would have to copy and keep in sync, and its client-mapping limits the number of users. Now the management server builds versioned, read-only lookup files (CDB) that any number of DNS servers can load directly.
 
 ## Architecture
 
 ```
-Internet ── DoH :443 *.dns /dns-query ──> Caddy ──h2c+x-nxd-sni──> dnsdist :8053 ─┐
-         ── DoT :853 ──> Caddy (TLS SNI)        ────TCP+PROXY v2──> dnsdist :8853 ─┤
-         ── Web :443 ──> Caddy (public page, profiles, ACME, HTTP/3)    │
-LAN :53 / VPN :53 ─────────────────────────────────────────────────> dnsdist :53 ──┤
-                                                                       │ decides:
-                    users.cdb: SNI/alias → profile record               │ own allow →
-                    blocklist.cdb: name → category mask                 │ own deny →
-                    config.cdb: SafeSearch, limits, debug               │ blocklists →
-                                                                       ▼
-                                                          unbound :5335 → root DNS
+Internet ── DoH :443 (*.dns /dns-query) ──> Caddy ──(HTTP/2)──> dnsdist :8053 ─┐
+         ── DoT :853 (TLS SNI)          ──> Caddy ──(TCP)─────> dnsdist :8853 ─┤
+         ── Web :443                    ──> Caddy (status page, profiles)      │
+LAN :53 / VPN :53 ────────────────────────────────────────────> dnsdist :53 ───┤
+                                                                               │ decides:
+                    users.cdb:     profile credentials & rules                 │ own allow →
+                    blocklist.cdb: blocked domains & categories                │ own block →
+                    config.cdb:    SafeSearch, rate limits, debug              │ blocklists →
+                                                                               ▼
+                                                                  unbound :5335 → root DNS
 ```
 
-The hot path is reimplemented rather than assembled: dnsdist answers queries itself and decides blocking from a versioned **CDB bundle** (constant databases) that the service builds — `blocklist.cdb` (domain → category mask, DNS wire-format keys), `users.cdb` (credential → profile record with quotas and own rules) and `config.cdb` (SafeSearch targets, limits). The CDB reader/writer is implemented in TypeScript from the format spec and consumed natively by dnsdist — no database server sits in the query path.
+dnsdist handles all DNS traffic directly using a versioned bundle of read-only lookup files (**CDB**, constant database) built by nxd:
 
-The business data lives in a root-only SQLite store (`node:sqlite`). Every write is one transaction that also appends an audit line and republishes the bundle; dnsdist hot-reloads it atomically.
+- `blocklist.cdb` — maps domain names to blocklist categories.
+- `users.cdb` — maps each profile's secret name to its settings, quotas, and custom domain rules.
+- `config.cdb` — stores SafeSearch targets, rate limits, and debug settings.
 
-Pi-hole was the previous filter engine and has been fully migrated off and uninstalled.
+Because dnsdist reads these CDB files directly in memory, there is no database server in the DNS query path.
+
+Accounts, users, profiles, and settings are stored in a root-only SQLite database. Every change runs in a single transaction, writes an audit log entry, and rebuilds the CDB bundle. dnsdist detects the new version and reloads it without dropping queries.
 
 ## Tech stack
 
-| Layer          | Choice                                                                                                                                                                                                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime        | Node.js 26 — native TypeScript type stripping, `node:` built-ins only for `core/`/`commands/`/`server/` (zero runtime dependencies); `api/` uses Fastify |
-| Data store     | `node:sqlite`, single source of truth, transactional writes + audit log                                                                                                                                                                                                                               |
-| DNS front      | dnsdist — DoH on loopback h2c :8053 (fed by Caddy's :443 `/dns-query` route — the profile URL is portless) and TLS termination for the DoT backend :8853, per-thread FFI Lua, native CDB lookups, rate limits, SafeSearch spoofing                                                                    |
-| Resolver       | unbound — localhost-only, DNSSEC-validating recursive resolver                                                                                                                                                                                                                                        |
-| Edge           | Caddy — TLS termination for the web endpoint (:443: public page, profile downloads, ACME, HTTP/3) and the wildcard DoH route (`*.dns.nxd.fi` `/dns-query` GET/POST 64 KB → pooled h2c `127.0.0.1:8053` with client SNI in `x-nxd-sni`), SNI-routed TCP pass-through for DoT, CSP/HSTS, PROXY protocol |
-| Lookup format  | cdb (constant database) — own TypeScript implementation                                                                                                                                                                                                                                               |
-| OS / hardening | Debian 13, ufw rate limits + per-user egress allowlists, unprivileged service users, systemd sandboxing                                                                                                                                                                                               |
-| Backups        | tar \| age (asymmetric encryption) to USB disk, verified by an automated restore test                                                                                                                                                                                                                 |
-| Deploy         | git is the source of truth; manifest-driven sync, atomic, rollback by commit                                                                                                                                                                                                                          |
+| Layer          | Choice                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js 26 (runs TypeScript directly; `core/`, `commands/`, and `server/` use built-ins only; `api/` uses Fastify) |
+| Data store     | SQLite (`node:sqlite`) with transactional writes and an audit log                                                  |
+| DNS server     | dnsdist — handles DoH, DoT, and plain LAN/VPN DNS, rate limits, SafeSearch, and CDB lookups                        |
+| Resolver       | unbound — local recursive DNS resolver with DNSSEC validation                                                      |
+| Web & TLS edge | Caddy — handles HTTPS certificates (ACME), HTTP/3, status page, profile downloads, and DoH/DoT proxying            |
+| Lookup format  | CDB (constant database) — fast read-only key-value files, implemented in TypeScript                                |
+| OS & security  | Debian 13, ufw firewall rate limits, unprivileged service users, and systemd sandboxing                            |
+| Backups        | Encrypted `tar` + `age` archives on a USB drive, verified with an automated restore test                           |
+| Deploy         | Git-based deploy script that syncs tracked server files and supports rollback to any commit                        |
 
 ## Engineering highlights
 
-- **Production-hardened** — one secret name per profile is the credential for both DoH and DoT (plus a separate download path); Caddy silently aborts unknown web paths and dnsdist refuses unknown DNS credentials; dnsdist runs unprivileged with its outbound network blocked; Caddy egress is limited to TCP 443 (ACME + DNS API) via ufw owner-match rules.
-- **Tested** — 803 automated tests (`node --test`) covering core, commands, API schemas and server assets; strict TypeScript (erasable syntax only) enforced by `tsc --noEmit`, ESLint `strictTypeChecked` + `perfectionist`, Prettier.
-- **Observability without surveillance** — `check`/`details` health checks, `usage` per-profile counters, `live` real-time traffic view, `why` explaining any block/allow decision by reading the same CDB files dnsdist enforces, `inspect` dumping a user's live record, `file-check` drift detection on deployed files.
-- **Atomic everything** — versioned bundle publishing (stage → verify → rename → flip `current`, keep-3), atomic Lua/file writes, deploy rollback to any commit.
-- **Documented decisions** — every architectural choice has a decision record in `docs/plans/decisions/`; the work order lives in `docs/plans/roadmap.md`.
+- **Locked-down surface** — each profile uses one secret domain name as its credential. Caddy drops unknown web paths, dnsdist refuses unknown credentials, and firewall rules restrict outbound network access for services.
+- **Automated checks** — automated tests (`node --test`), strict TypeScript checking (`tsc --noEmit`), ESLint, and Prettier.
+- **Visibility without query logs** — health checks (`check`, `details`), per-profile daily counters (`usage`), live traffic view (`live`), block-reason lookup (`why`), live profile inspection (`inspect`), and deployed-file drift checks (`file-check`).
+- **Safe updates** — new CDB bundles are staged and verified before switching live (keeping the last 3 versions), and server deploys can roll back to any git commit.
+- **Documented decisions** — architecture decisions live in `docs/plans/decisions/`, and upcoming work is tracked in `docs/plans/roadmap.md`.
 
 ## Repository layout
 
-| Path        | Contents                                                                                                                  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `api/`      | Self-service Fastify API workspace (routes, schemas, auth, handlers)                                                      |
-| `core/`     | Shared TypeScript core: store, CDB, blocklists, profiles, checks, runtime exec wrapper                                    |
-| `commands/` | CLI entry points (`users/`, `checks/`, `system/`), run directly as `.ts` via Node type stripping                          |
-| `server/`   | Server assets: Caddyfile, `dnsdist.conf`, `server/unbound/*.conf`, ufw rules, systemd units, cron, `deploy.ts` + manifest |
-| `tests/`    | 803 tests across core, commands, API and server                                                                           |
-| `docs/`     | Knowledge base (`ki/`), Finnish owner manuals (`manual/`), plans and decision records (`plans/`), work log                |
+| Path        | Contents                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| `api/`      | Self-service Fastify API (routes, schemas, auth, handlers)                                               |
+| `core/`     | Shared TypeScript logic (database store, CDB, blocklists, profiles, health checks)                       |
+| `commands/` | CLI commands for users, checks, and system management                                                    |
+| `server/`   | Server config files (Caddy, dnsdist, unbound, ufw, systemd, cron) and the deploy script                  |
+| `tests/`    | Automated tests for core, commands, API, and server                                                      |
+| `docs/`     | Technical specs (`ki/`), Finnish owner manuals (`manual/`), plans and decisions (`plans/`), and work log |
 
 ## Development
 
-Requires Node.js 26 (`.node-version`; the project uses [fnm](https://github.com/Schniz/fnm)):
+Requires Node.js 26 (`.node-version`; managed with [fnm](https://github.com/Schniz/fnm)):
 
 ```sh
 npm ci
 npm run check    # typecheck + lint + format check + tests
 ```
 
-Local checks only run on the dev machine. Deploy is a separate owner-run step on the server: `deploy [status|dry-run|<commit>]`.
+Local checks run on your dev machine. Deploying to the server is a separate step run on the server: `deploy [status|dry-run|<commit>]`.
 
 ## Status & roadmap
 
-Live in production at home. The zero-day scam scanner was removed 2026-12-08 (per-scan API cost) and the self-service Fastify API workspace (`api/`) is implemented. Next roadmap work: web apps for customers and admins, then redundant VPS nodes with bundle pull over WireGuard for a commercial multi-tenant offering.
+Running in production at home. The self-service API (`api/`) is in progress. Next on the roadmap: web apps for customers and admins, followed by additional VPS nodes pulling CDB bundles over WireGuard for a multi-tenant service.
