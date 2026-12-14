@@ -10,6 +10,10 @@ export const CONTACT_PATTERN = /^[^\s"\\]+@[^\s"\\]+$/;
 // C0 controls and DEL, which \s alone misses.
 export const CONTROL_CHARACTERS_PATTERN = /[^\x20-\x7e\u0080-\uffff]/;
 
+export const isValidEmail = (email: string): boolean => {
+  return email.length <= 254 && CONTACT_PATTERN.test(email.toLowerCase());
+};
+
 export const isValidName = (name: string): boolean => {
   return NAME_PATTERN.test(name);
 };

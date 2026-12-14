@@ -67,3 +67,5 @@
 /usr/local/bin/deploy|/opt/nxd/dns/deploy.ts
 
 /usr/local/bin/api-ctl|/opt/nxd/commands/api/api-ctl.ts
+
+/usr/local/bin/auth-ctl|/opt/nxd/api/auth-ctl.ts

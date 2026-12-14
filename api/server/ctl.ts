@@ -4,12 +4,13 @@ import { programPaths } from '../../core/runtime/bin.ts';
 import { NxdError, type NxdErrorKind } from '../../core/runtime/errors.ts';
 import { run, type Runner } from '../../core/runtime/exec.ts';
 
-const NODE_PATH = '/usr/bin/node';
+export const NODE_PATH = '/usr/bin/node';
 const API_CTL_PATH = '/opt/nxd/commands/api/api-ctl.ts';
 
 // wrapper for api-ctl
 // api-ctl is a cli tool that runs as root
 // this is needed because the api server runs as non-root user
+// and some actions need root privileges
 export const ctl = async <T extends keyof ApiCtlResult>(
   action: T,
   args: string[],

@@ -1,0 +1,44 @@
+import type { DatabaseSync } from 'node:sqlite';
+
+import { isValidAccountId, isValidEmail } from '../../core/pure/validate.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
+import { hashPassword } from './password.ts';
+import { insertLoginRow, type LoginRow, UserRole } from './tables/logins.ts';
+
+export const addLogin = async (
+  db: DatabaseSync,
+  data: {
+    accountId: string;
+    email: string;
+    password: string;
+    role?: UserRole;
+  },
+): Promise<void> => {
+  const { accountId, email, password, role = UserRole.AccountAdmin } = data;
+
+  if (!isValidAccountId(accountId)) {
+    throw new NxdError('invalid', `invalid account ID: ${accountId}`);
+  }
+
+  if (!Object.values(UserRole).includes(role)) {
+    throw new NxdError('invalid', `invalid role: ${role}`);
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!isValidEmail(normalizedEmail)) {
+    throw new NxdError('invalid', `invalid email: ${email}`);
+  }
+
+  const passwordHash = await hashPassword(password);
+  const createdAt = new Date().toISOString();
+
+  const loginRow: LoginRow = {
+    account_id: accountId,
+    created_at: createdAt,
+    email: normalizedEmail,
+    password_hash: passwordHash,
+    role: role,
+  };
+
+  insertLoginRow(db, loginRow);
+};
