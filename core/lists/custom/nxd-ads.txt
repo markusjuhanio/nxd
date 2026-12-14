@@ -3,9 +3,11 @@
 ! Format: ||domain^ blocks the domain and its subdomains, a plain domain blocks only that name
 ! Block only ad/tracking hosts, never a site's main domain
 
-! ads fi
 
 !cdn.privacy-mgmt.com
+
+
+!fi
 
 ||pongo.hs.fi^
 ||pongo.ruutu.fi^
@@ -20,8 +22,9 @@
 ||securepubads.g.doubleclick.net^
 ||pongo.is.fi^
 
+! international
+
 ||amazon-adsystem.com^
 ||ad.doubleclick.net^
 ||adservice.google.com^
-
 ||tq-tungsten.com^
