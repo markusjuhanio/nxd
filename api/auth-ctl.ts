@@ -18,18 +18,22 @@ import { config } from './server/config.ts';
 
 // re-exec as nxd-api so auth.sqlite keeps nxd-api:nxd-api ownership and 0700/0600 permissions.
 if (userInfo().username !== 'nxd-api') {
-  execFileSync(
-    'sudo',
-    [
-      '-u',
-      'nxd-api',
-      '/usr/bin/node',
-      '/opt/nxd/api/auth-ctl.ts',
-      ...process.argv.slice(2),
-    ],
-    { stdio: 'inherit' },
-  );
-  process.exit(0);
+  try {
+    execFileSync(
+      'sudo',
+      [
+        '-u',
+        'nxd-api',
+        '/usr/bin/node',
+        '/opt/nxd/api/auth-ctl.ts',
+        ...process.argv.slice(2),
+      ],
+      { stdio: 'inherit' },
+    );
+    process.exit(0);
+  } catch {
+    process.exit(1);
+  }
 }
 
 const allowedActions: {
