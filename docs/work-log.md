@@ -1,3 +1,40 @@
+## [2026-12-14 20:53] [nxd] [main] threat-stats-count — anonymous threat-block counts
+
+**Objective & Rationale**: Count blocked `threat`-category queries anonymously in `/var/lib/nxd-stats/YYYY-MM-DD.stats` (`_all` + `stats-on` profiles) without logging domain names or user identities when `set-threats` is off.
+
+**Implementation Plan Summary**:
+- Plan: [threat-stats-count.md](file:///Users/markus/.gemini/antigravity/brain/e403f89a-4e92-4abf-9189-f7f9683be138/threat-stats-count.md) — Complexity 5/10, Plan review: 3 rounds (no findings), owner approved.
+- Add 4th field (`threats`) to `.stats` lines while keeping 3-field historical lines readable (`threats = 0`).
+- Expose `threats` in `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts`, and `commands/users/usage.ts`.
+
+**Walkthrough Summary**:
+- `server/dnsdist/dnsdist.conf`: added `TAG.threatHit` (`nxdth`), updated `loadDayStats` (3/4-field), `writeDayStats`, `recordQueryStat`, request-side block path, and `uncloakResponse` so threat blocks increment `t` even when `thrOff` is true while `threatLog` remains gated on `not rec.thrOff`.
+- `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts`, `commands/users/usage.ts`: added `threats` to `StatsTotals`, `UsageRow`, `UsageAccount`, `getUsage`, and the `usage` CLI `threat` column.
+- Updated `tests/core/dnsdist/{stats,usage}.test.ts`, `tests/commands/users/usage.test.ts`, `tests/commands/api/api-ctl.test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md,server/05-monitoring-and-cli.md}`, and `docs/manual/{01-manual,02-reference,03-troubleshooting}.md`.
+
+**Evidence**:
+- Verified: `fnm exec --using=.node-version -- npm run check` (`tsc --noEmit`, `eslint .`, `prettier --check .`, `node --test tests/` — 814/814 passing).
+- Verified: independent change review (`full-review`) — round 1 had 4 low findings (all fixed), round 2 returned `no findings` (`.agents/reports/verification-findings.md`).
+- Unverified: live `dnsdist` execution on `mini` (`deploy`, `file-check accept && check`, `usage` pending after push).
+
+**Execution Rules**: None
+
+**Current Status / TODOs**:
+- [x] plan approval, implementation, local checks, independent change review
+- [ ] commit, push, and run 3 owner verification steps on `mini`
+
+**Blockers**: None
+
+**Files Modified**: commands/users/usage.ts, core/dnsdist/stats.ts, core/dnsdist/usage.ts, server/dnsdist/dnsdist.conf, tests/core/dnsdist/stats.test.ts, tests/core/dnsdist/usage.test.ts, tests/commands/users/usage.test.ts, tests/commands/api/api-ctl.test.ts, docs/ki/conventions.md, docs/ki/core/01-shared-core.md, docs/ki/server/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/manual/03-troubleshooting.md, docs/work-log.md
+**Plan**: /Users/markus/.gemini/antigravity/brain/e403f89a-4e92-4abf-9189-f7f9683be138/threat-stats-count.md
+**Git Context**: base `a8f4afc`
+**Cycle**: Started 2026-12-14 20:44; Finished -; Plan rounds 3; Change rounds 2; Owner steps 0/3
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-12 14:40] [nxd] [main] boring-code cleanup 13-6 — server/dnsdist/dnsdist.conf
 - Base commit: `bf05dc4` → `269decf`
 - Plan artifact: `boring-code-task-6-dnsdist.md` (Plan rounds: 2)

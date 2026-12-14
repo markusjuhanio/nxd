@@ -242,7 +242,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (`A`) tai `::` (`AAAA`)
 | ----- | ----- | 
 | `check` | yleiskuva: palvelut, testikyselyt, varmenteet, varmuuskopiot, Caddy-päivitykset (`Updates`), kone | 
 | `details` | tarkempi näkymä: päivän käyttö ja tietoturvatiedot | 
-| `usage [päiviä] [tili]` | kyselyt ja estoprosentit tileittäin ja profiileittain (enintään `3 660` päivää); valinnainen tili rajaa näkymän yhteen tiliin | 
+| `usage [päiviä] [tili]` | kyselyt, estoprosentit ja uhkaestot tileittäin ja profiileittain (enintään `3 660` päivää); valinnainen tili rajaa näkymän yhteen tiliin | 
 | `why <tili> <käyttäjä> <profiili> <domain>` | kertoo, miksi nimi estetään tai sallitaan | 
 | `inspect <tili> <käyttäjä> [profiili]` | näyttää käyttäjän CDB-tietueet (kategoriat, omat säännöt, `whitelist`-lohko, rajat) | 
 | `debug-user <tili> <käyttäjä> [min|off]` | kirjaa käyttäjän kyselyt muistiin (oletusarvo `15 min`, enintään `60`) | 
@@ -264,7 +264,7 @@ Huomautus: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP
 
 ## 5. Tietosuoja
 
-* **`dnsdist`:** ei pidä täyttä kyselylokia. Päiväsummat kyselyistä ja estoista profiileittain (`/var/lib/nxd-stats/VVVV-KK-PP.stats`). Profiilirivit säilyvät `90` päivää, koko palvelun summa (`_all`) pysyvästi. Jos uhkakirjaus on päällä, uhkaluokan (`threat`) estoista tallennetaan kellonaika, käyttäjä (muodossa `tili/käyttäjä`), profiili ja nimi tiedostoon `/var/lib/nxd-threats/<päivä>.log` (säilyvyys `90` päivää — sama siivous kuin tilastoissa). Kirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`; se on oletusarvoisesti pois päältä uusilla profiileilla. Muita nimiä tai IP-osoitteita ei tallenneta.
+* **`dnsdist`:** ei pidä täyttä kyselylokia. Päiväsummat kyselyistä, estoista ja anonyymeistä uhkaestoista kirjataan profiileittain (`/var/lib/nxd-stats/VVVV-KK-PP.stats`), myös kun `set-threats` on pois päältä. Profiilirivit säilyvät `90` päivää, koko palvelun summa (`_all`) pysyvästi. Jos uhkakirjaus on päällä, uhkaluokan (`threat`) estoista tallennetaan kellonaika, käyttäjä (muodossa `tili/käyttäjä`), profiili ja nimi tiedostoon `/var/lib/nxd-threats/<päivä>.log` (säilyvyys `90` päivää — sama siivous kuin tilastoissa). Kirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`; se on oletusarvoisesti pois päältä uusilla profiileilla. Muita nimiä tai IP-osoitteita ei tallenneta.
 
 * **ECS:** ei käytössä enää — profiili tunnistetaan `dnsdist`-palvelimen sisällä, joten mikään keksitty tunniste ei lähde kyselyn mukana.
 

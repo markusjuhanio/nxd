@@ -19,9 +19,14 @@ const pct = (blocked: number, total: number): string => {
   return total > 0 ? `${Math.trunc((blocked * 100) / total)}%` : '-';
 };
 
-// row prints one line: count, percent and name, padded to fixed widths
-const row = (count: number | string, name: string, percent: string): string => {
-  return `  ${padLeft(formatThousands(count), 7)} · ${padLeft(percent, 5)} · ${name}\n`;
+// row prints one line: count, percent, threats and name, padded to fixed widths
+const row = (
+  count: number | string,
+  name: string,
+  percent: string,
+  threats: number | string,
+): string => {
+  return `  ${padLeft(formatThousands(count), 7)} · ${padLeft(percent, 5)} · ${padLeft(formatThousands(threats), 6)} · ${name}\n`;
 };
 
 interface SortRow {
@@ -29,6 +34,7 @@ interface SortRow {
   line: string; // the text compared when two rows tie in the sort
   name: string;
   percent: string;
+  threats: number;
 }
 
 // sort by query count, highest first; equal counts sort by the whole
@@ -76,32 +82,35 @@ export const main = (
       name: account.account,
       percent,
       rows: account.rows,
+      threats: account.threats,
     };
   });
 
   let out = `USAGE · ${wl}\n\nUSERS\n`;
-  out += row('queries', 'account / profile', 'block');
+  out += row('queries', 'account / profile', 'block', 'threat');
   for (const account of sortRows(accountRows)) {
-    out += row(account.count, account.name, account.percent);
+    out += row(account.count, account.name, account.percent, account.threats);
 
     const profileRows: SortRow[] = account.rows.map((profile) => {
       const count = profile.statsOff ? 0 : profile.queries;
       const percent = profile.statsOff
         ? 'off'
         : pct(profile.blocked, profile.queries);
+      const threats = profile.statsOff ? 0 : profile.threats;
       return {
         count,
         line: `${count}|${profile.key}|${percent}`,
         name: `  ${profile.key}`,
         percent,
+        threats,
       };
     });
     for (const profile of sortRows(profileRows)) {
       // stats-off rows print dashes instead of numbers
       out +=
         profile.percent === 'off'
-          ? `  ${padLeft('-', 7)} · ${padLeft('-', 5)} · ${profile.name} (stats off)\n`
-          : row(profile.count, profile.name, profile.percent);
+          ? `  ${padLeft('-', 7)} · ${padLeft('-', 5)} · ${padLeft('-', 6)} · ${profile.name} (stats off)\n`
+          : row(profile.count, profile.name, profile.percent, profile.threats);
     }
   }
 
@@ -111,7 +120,7 @@ export const main = (
     accountId === undefined
       ? 'all (incl. stats off, deleted)'
       : `total for ${accountId}`;
-  out += `\nTOTAL\n${row(d.total.queries, totalName, pct(d.total.blocked, d.total.queries))}`;
+  out += `\nTOTAL\n${row(d.total.queries, totalName, pct(d.total.blocked, d.total.queries), d.total.threats)}`;
 
   // the limits section: "LIMITS · none", or the refused count plus one
   // row per entry

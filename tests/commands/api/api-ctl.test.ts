@@ -376,12 +376,12 @@ void test('api-ctl getUsage prints the scoped usage JSON', async () => {
 
   const data = JSON.parse(stdoutText(out)) as {
     accounts?: { account: string }[];
-    total?: { blocked: number; queries: number };
+    total?: { blocked: number; queries: number; threats: number };
   };
   const accounts = data.accounts ?? [];
   assert.equal(accounts.length, 1);
   assert.equal(accounts[0].account, 'a1x');
-  assert.deepEqual(data.total, { blocked: 1, queries: 10 });
+  assert.deepEqual(data.total, { blocked: 1, queries: 10, threats: 0 });
   assert.equal(stderrText(err), '');
 });
 

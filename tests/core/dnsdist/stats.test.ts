@@ -11,6 +11,7 @@ import {
   listStatsDayFiles,
   parseDohDump,
   readAllTimeStatsTotals,
+  readTodayStatsTotals,
   sumStatsByKey,
   trimStatsAndThreatLogs,
   updateDohBucketsAndCountNewRequests,
@@ -40,31 +41,67 @@ void test('listStatsDayFiles / sumStatsByKey', () => {
   assert.deepEqual(sums.get('a1x/liisa/default'), {
     blocked: 6,
     queries: 60,
+    threats: 0,
   });
   assert.deepEqual(sums.get('b2y/anna/default'), {
     blocked: 0,
     queries: 5,
+    threats: 0,
   });
-  assert.deepEqual(sums.get('_all'), { blocked: 5, queries: 100 });
-  // missing days are simply absent; rows without exactly three fields are ignored
+  assert.deepEqual(sums.get('_all'), { blocked: 5, queries: 100, threats: 0 });
+  // 4-field rows parse threats; rows with <3 or >4 fields are ignored
   const { ctx: ctx2 } = makeCtx(
-    { stats: { '2026-11-14': 'k 1 2 3\nk2 4\n\n_all 7 1\n' } },
+    {
+      stats: {
+        '2026-11-14': 'k 1 2 3\nk2 4\nk3 1 2 3 4\n\n_all 7 1 2\n',
+      },
+    },
     NOW,
   );
   const s2 = sumStatsByKey(ctx2, 1, NOW);
-  assert.deepEqual(s2.get('_all'), { blocked: 1, queries: 7 });
-  assert.equal(s2.has('k'), false);
+  assert.deepEqual(s2.get('_all'), { blocked: 1, queries: 7, threats: 2 });
+  assert.deepEqual(s2.get('k'), { blocked: 2, queries: 1, threats: 3 });
   assert.equal(s2.has('k2'), false);
+  assert.equal(s2.has('k3'), false);
 });
 
 void test('sumStatsByKey leading-number parsing', () => {
   const { ctx } = makeCtx(
-    { stats: { '2026-11-14': 'k 12abc 2.5\nk 1e2 3\n' } },
+    { stats: { '2026-11-14': 'k 12abc 2.5 1z\nk 1e2 3\n' } },
     NOW,
   );
   const s = sumStatsByKey(ctx, 1, NOW);
-  // leading numbers are parsed: "12abc" → 12, "2.5" → 2.5, "1e2" → 100
-  assert.deepEqual(s.get('k'), { blocked: 5.5, queries: 112 });
+  // leading numbers are parsed: "12abc" → 12, "2.5" → 2.5, "1e2" → 100, "1z" → 1
+  assert.deepEqual(s.get('k'), { blocked: 5.5, queries: 112, threats: 1 });
+});
+
+void test('readTodayStatsTotals', () => {
+  const { ctx } = makeCtx(
+    { stats: { '2026-11-14': 'a/b/c 5 1 1\n_all 10 2 3\n' } },
+    NOW,
+  );
+  assert.deepEqual(readTodayStatsTotals(ctx, NOW), {
+    blocked: 2,
+    queries: 10,
+    threats: 3,
+  });
+
+  const { ctx: legacy } = makeCtx(
+    { stats: { '2026-11-14': '_all 10 2\n' } },
+    NOW,
+  );
+  assert.deepEqual(readTodayStatsTotals(legacy, NOW), {
+    blocked: 2,
+    queries: 10,
+    threats: 0,
+  });
+
+  const { ctx: empty } = makeCtx({}, NOW);
+  assert.deepEqual(readTodayStatsTotals(empty, NOW), {
+    blocked: 0,
+    queries: 0,
+    threats: 0,
+  });
 });
 
 void test('stats name matchers', () => {
@@ -86,16 +123,20 @@ void test('readAllTimeStatsTotals', () => {
         '0000-00-00': '_all 1 0\n', // glob match (old day name)
         // no trailing newline joins this row with the next file's first row
         '2026-11-13': '_all 100 5',
-        '2026-11-14': 'x 1 2\n_all 7 2\n_all onlywords\n',
+        '2026-11-14': 'x 1 2\n_all 7 2 4\n_all onlywords\n',
         backup: '_all 999 999\n', // 12 chars → glob does not match
         'wxyz-ab-cd': '_all 2 0\n', // glob match, not a strict day name
       },
     },
     NOW,
   );
-  // merged first record '_all 100 5x 1 2' adds 100 queries and 5 blocked;
-  // '_all 7 2' adds 7/2; '_all onlywords' adds 0/0
-  assert.deepEqual(readAllTimeStatsTotals(ctx), { blocked: 7, queries: 110 });
+  // merged first record '_all 100 5x 1 2' adds 100 queries, 5 blocked, 1 threat;
+  // '_all 7 2 4' adds 7/2/4; '_all onlywords' adds 0/0/0
+  assert.deepEqual(readAllTimeStatsTotals(ctx), {
+    blocked: 7,
+    queries: 110,
+    threats: 5,
+  });
 });
 
 void test('trimStatsAndThreatLogs', () => {

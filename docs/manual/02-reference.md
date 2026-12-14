@@ -189,7 +189,7 @@ Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (*matcher*) osuu; vii
 
 * **SafeSearch:** `kids`-profiilissa vastaa hakukoneiden kyselyihin suoraan SafeSearch-palvelimen IP-osoitteella (`config.cdb` `safe/<kohde>`, `dnsdist`-palvelimen `DNSAction.Spoof`).
 
-* **Päiväsummat ja uhkaestot:** kyselyt ja estot kirjataan profiilikohtaisesti (`/var/lib/nxd-stats/`); `threat`-luokan osumat lisäksi tiedostoon `/var/lib/nxd-threats/<päivä>.log`. Uhkakirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`, ja se on oletusarvoisesti pois päältä uusilla profiileilla, kun taas päiväsummat ovat oletuksena päällä.
+* **Päiväsummat ja uhkaestot:** kyselyt, estot ja anonyymit uhkaestot kirjataan profiilikohtaisesti (`/var/lib/nxd-stats/`, myös silloin kun `set-threats` on pois päältä); `threat`-luokan osumien domain-nimet kirjataan lisäksi tiedostoon `/var/lib/nxd-threats/<päivä>.log`. Uhkakirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`, ja se on oletusarvoisesti pois päältä uusilla profiileilla, kun taas päiväsummat ovat oletuksena päällä.
 
 * **Pakettivahti:** `maintenance()` vertaa `current/MANIFEST`-tiedoston versiota joka sekunti, lataa kaikki kolme CDB-tiedostoa uudelleen version vaihtuessa ja kirjoittaa version tiedostoon `/run/dnsdist/bundle.version` (`check` → `Bundle`).
 
@@ -232,14 +232,14 @@ setServerPolicy(firstAvailable)                 -- kaikki kyselyt alimmanumerois
 
 * **Laskurit:** rajaylitykset kirjoitetaan noin `10 s` välein tiedostoon `/run/dnsdist/ratelimit.stats` (ei kyselyjen sisältöä); ne nollautuvat uudelleenkäynnistyksessä.
 
-* **Päiväsummat:** `dnsdist` laskee jokaisen kyselyn profiilin kyselyihin ja estopäätökset (pyyntöhetken esto tai vastauksen `CNAME`-kohde) estoiksi. Estetty on `A`-vastaus `0.0.0.0` tai `AAAA`-vastaus `::` (sama estomuoto kuin Pi-holen `NULL`-menetelmä); `dnsdist` lukee vastauksen tavut jäsentimellä (`getContent`, `newDNSPacketOverlay`). Luvut pidetään muistissa ja kirjoitetaan minuutin välein ja keskiyöllä tiedostoon `/var/lib/nxd-stats/VVVV-KK-PP.stats`, rivit muotoa `tili/käyttäjä/profiili kyselyt estetyt`, sekä koko palvelun summa `_all`. Uudelleenkäynnistyksessä päivän luvut luetaan tiedostosta. SafeSearch-vastaukset ja rajan takia hylätyt kyselyt eivät ole mukana. Käyttäjä, jonka `stats=false` (`set-stats <tili> <käyttäjä> off`), lasketaan vain summaan `_all`. Tiedostoissa ei ole domaineja, kellonaikoja eikä IP-osoitteita. `threat`-luokan estot kirjataan erikseen `/var/lib/nxd-threats/<päivä>.log`-tiedostoon (`HH:MM:SS tili/käyttäjä profiili nimi`) ja säilyvät `90 vrk`. Kirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`: se on oletusarvoisesti pois päältä uusilla profiileilla (päiväsummat ovat oletuksena päällä), ja `off` poistaa käyttäjän rivit aiempien päivien tiedostoista.
+* **Päiväsummat:** `dnsdist` laskee jokaisen kyselyn profiilin kyselyihin, estopäätökset (pyyntöhetken esto tai vastauksen `CNAME`-kohde) estoiksi ja `threat`-luokan estot uhkaestoiksi. Estetty on `A`-vastaus `0.0.0.0` tai `AAAA`-vastaus `::` (sama estomuoto kuin Pi-holen `NULL`-menetelmä); `dnsdist` lukee vastauksen tavut jäsentimellä (`getContent`, `newDNSPacketOverlay`). Luvut pidetään muistissa ja kirjoitetaan minuutin välein ja keskiyöllä tiedostoon `/var/lib/nxd-stats/VVVV-KK-PP.stats`, rivit muotoa `tili/käyttäjä/profiili kyselyt estetyt uhkaestot`, sekä koko palvelun summa `_all`. Uudelleenkäynnistyksessä päivän luvut luetaan tiedostosta. SafeSearch-vastaukset ja rajan takia hylätyt kyselyt eivät ole mukana. Käyttäjä, jonka `stats=false` (`set-stats <tili> <käyttäjä> off`), lasketaan vain summaan `_all`. Uhkaestojen lukumäärä lasketaan myös käyttäjiltä, joilla `threats` on pois päältä. Tiedostoissa ei ole domaineja, kellonaikoja eikä IP-osoitteita. `threat`-luokan estojen domain-nimet kirjataan erikseen `/var/lib/nxd-threats/<päivä>.log`-tiedostoon (`HH:MM:SS tili/käyttäjä profiili nimi`), ja ne säilyvät `90 vrk`. Kirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`: se on oletusarvoisesti pois päältä uusilla profiileilla (päiväsummat ovat oletuksena päällä), ja `off` poistaa käyttäjän rivit aiempien päivien tiedostoista.
 
   Esimerkki tiedostosta `2026-11-05.stats`:
 
   ```
-  nxd/markus/default 4210 512
-  nxd/public/ads 380 41
-  _all 4590 553
+  nxd/markus/default 4210 512 4
+  nxd/public/ads 380 41 1
+  _all 4590 553 5
   
   ```
 

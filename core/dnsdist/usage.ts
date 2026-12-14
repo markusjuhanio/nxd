@@ -13,6 +13,7 @@ export interface UsageRow {
   key: string; // "<account>/<user>/<profile>"
   queries: number;
   statsOff: boolean;
+  threats: number;
 }
 
 export interface UsageAccount {
@@ -20,6 +21,7 @@ export interface UsageAccount {
   blocked: number;
   queries: number;
   rows: UsageRow[];
+  threats: number;
 }
 
 export interface UsageData {
@@ -56,8 +58,8 @@ export const getUsage = (
   const profileRows = readProfiles(context, accountId);
   const totalsByKey = sumStatsByKey(context, days, nowMilliseconds);
 
-  const sumForKey = (key: string): { blocked: number; queries: number } => {
-    return totalsByKey.get(key) ?? { blocked: 0, queries: 0 };
+  const sumForKey = (key: string): StatsTotals => {
+    return totalsByKey.get(key) ?? { blocked: 0, queries: 0, threats: 0 };
   };
 
   // per-account totals plus one row per user/profile key.
@@ -84,16 +86,19 @@ export const getUsage = (
         blocked: 0,
         queries: 0,
         rows: [],
+        threats: 0,
       };
       accountsByName.set(accountName, accountBucket);
     }
     accountBucket.queries += rowTotals.queries;
     accountBucket.blocked += rowTotals.blocked;
+    accountBucket.threats += rowTotals.threats;
     accountBucket.rows.push({
       blocked: rowTotals.blocked,
       key: rowKey,
       queries: rowTotals.queries,
       statsOff: profileRow.statsOff,
+      threats: rowTotals.threats,
     });
   }
 
@@ -118,10 +123,12 @@ export const getUsage = (
   // scoped total.
   let queries = 0;
   let blocked = 0;
+  let threats = 0;
   for (const [key, totals] of totalsByKey) {
     if (key.startsWith(`${accountId}/`)) {
       queries += totals.queries;
       blocked += totals.blocked;
+      threats += totals.threats;
     }
   }
 
@@ -141,7 +148,7 @@ export const getUsage = (
         0,
       ),
     },
-    total: { blocked, queries },
+    total: { blocked, queries, threats },
     windowStart,
   };
 };

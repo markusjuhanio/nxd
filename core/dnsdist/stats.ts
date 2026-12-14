@@ -36,8 +36,9 @@ export const listStatsDayFiles = (
   return dayFiles;
 };
 
-// read today's dnsdist totals from today's stats file `_all` row. fields 2
-// and 3 are read as leading numbers; a missing file or row returns 0/0.
+// read today's dnsdist totals from today's stats file `_all` row. fields 2,
+// 3, and optional 4 are read as leading numbers; a missing file, row, or field
+// returns 0.
 export const readTodayStatsTotals = (
   context: ServerContext,
   nowMilliseconds: number,
@@ -57,17 +58,18 @@ export const readTodayStatsTotals = (
   return {
     blocked: parseLeadingNumber(statFields[2] ?? ''),
     queries: parseLeadingNumber(statFields[1] ?? ''),
+    threats: parseLeadingNumber(statFields[3] ?? ''),
   };
 };
 
-// sum query and blocked counts by key over the day files' three-field rows.
-// fields split on whitespace runs, and each count is read from the leading
-// number in its field.
+// sum query, blocked, and optional threat counts by key over the day files'
+// three- or four-field rows. fields split on whitespace runs, and each count
+// is read from the leading number in its field.
 export const sumStatsByKey = (
   context: ServerContext,
   days: number,
   nowMilliseconds: number,
-): Map<string, { blocked: number; queries: number }> => {
+): Map<string, StatsTotals> => {
   const lines = listStatsDayFiles(context, days, nowMilliseconds).flatMap(
     ({ path }) => {
       const text = readIfExists(path);
@@ -75,19 +77,21 @@ export const sumStatsByKey = (
     },
   );
 
-  const totalsByKey = new Map<string, { blocked: number; queries: number }>();
+  const totalsByKey = new Map<string, StatsTotals>();
   for (const line of lines) {
     const fields = line.split(/\s+/).filter((field) => field !== '');
-    if (fields.length !== 3) {
+    if (fields.length !== 3 && fields.length !== 4) {
       continue;
     }
 
     const currentTotals = totalsByKey.get(fields[0]) ?? {
       blocked: 0,
       queries: 0,
+      threats: 0,
     };
     currentTotals.queries += parseLeadingNumber(fields[1]);
     currentTotals.blocked += parseLeadingNumber(fields[2]);
+    currentTotals.threats += parseLeadingNumber(fields[3] ?? '');
     totalsByKey.set(fields[0], currentTotals);
   }
   return totalsByKey;
@@ -114,15 +118,16 @@ export const isLooseStatsDayFileName = (name: string): boolean => {
 export interface StatsTotals {
   blocked: number;
   queries: number;
+  threats: number;
 }
 
 // sum the all-time `_all` rows. this differs from sumStatsByKey: any line
-// whose first field is `_all` counts fields 2 and 3, all matched files are
-// concatenated as one stream (a missing trailing newline can merge the last
-// record of one file with the first of the next), and files are read in
-// sorted order.
+// whose first field is `_all` counts fields 2, 3, and optional 4, all matched
+// files are concatenated as one stream (a missing trailing newline can merge
+// the last record of one file with the first of the next), and files are read
+// in sorted order.
 export const readAllTimeStatsTotals = (context: ServerContext): StatsTotals => {
-  const totals: StatsTotals = { blocked: 0, queries: 0 };
+  const totals: StatsTotals = { blocked: 0, queries: 0, threats: 0 };
   let fileNames: string[];
   try {
     fileNames = readdirSync(context.statsDir);
@@ -143,6 +148,7 @@ export const readAllTimeStatsTotals = (context: ServerContext): StatsTotals => {
     if (fields[0] === '_all') {
       totals.queries += parseLeadingNumber(fields[1] ?? '');
       totals.blocked += parseLeadingNumber(fields[2] ?? '');
+      totals.threats += parseLeadingNumber(fields[3] ?? '');
     }
   }
   return totals;
