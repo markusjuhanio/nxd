@@ -47,7 +47,7 @@ const allowedActions: {
       db: DatabaseSync,
       [accountId, email, role = UserRole.AccountAdmin]: string[],
     ) => {
-      const password = await promptPassword('Enter password: ');
+      const password = await promptPassword('enter password: ');
       await addLogin(db, { accountId, email, password, role });
     },
     isValidArgs: (args: string[]) =>

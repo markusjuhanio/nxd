@@ -30,6 +30,7 @@ export const addLogin = async (
   }
 
   const passwordHash = await hashPassword(password);
+
   const createdAt = new Date().toISOString();
 
   const loginRow: LoginRow = {
