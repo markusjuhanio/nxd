@@ -72,6 +72,12 @@ const db = openStore(config.authDb);
 
 try {
   await allowedAction.fn(db, args);
+} catch (err) {
+  if (err instanceof NxdError) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  throw new NxdError('failed', 'unexpected error');
 } finally {
   db.close();
 }
