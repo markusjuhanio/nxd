@@ -1,3 +1,5 @@
+import { UserRole } from '../../api/auth/tables/logins.ts';
+
 export const NAME_PATTERN = /^[a-z0-9]+$/;
 export const ACCOUNT_ID_PATTERN = /^[a-z][a-z0-9]{1,15}$/;
 export const USER_NAME_PATTERN = /^[a-z][a-z0-9]{0,15}$/;
@@ -20,6 +22,10 @@ export const isValidName = (name: string): boolean => {
 
 export const isValidDomainName = (domainName: string): boolean => {
   return domainName.length <= 253 && DOMAIN_NAME_PATTERN.test(domainName);
+};
+
+export const isValidRole = (role: string): boolean => {
+  return Object.values(UserRole).includes(role);
 };
 
 export const hostMatchesNameRule = (

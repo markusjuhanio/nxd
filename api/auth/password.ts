@@ -27,3 +27,45 @@ export const verifyPassword = async (
 
   return timingSafeEqual(expected, derived);
 };
+
+// helper to prompt the user for a password on the CLI
+export const promptPassword = (label: string): Promise<string> =>
+  new Promise((resolve, reject) => {
+    process.stdout.write(label);
+
+    const stdin = process.stdin;
+    const wasRaw = stdin.isRaw;
+
+    if (stdin.isTTY) {
+      stdin.setRawMode(true);
+    }
+
+    stdin.resume();
+    stdin.setEncoding('utf8');
+
+    let password = '';
+    const onData = (ch: string) => {
+      if (ch === '\r' || ch === '\n') {
+        cleanup();
+        process.stdout.write('\n');
+        resolve(password);
+      } else if (ch === '\u0003') {
+        cleanup();
+        reject(new Error('cancelled'));
+      } else if (ch === '\u007f' || ch === '\b') {
+        password = password.slice(0, -1);
+      } else {
+        password += ch;
+      }
+    };
+
+    const cleanup = () => {
+      stdin.off('data', onData);
+      if (stdin.isTTY) {
+        stdin.setRawMode(wasRaw);
+      }
+      stdin.pause();
+    };
+
+    stdin.on('data', onData);
+  });

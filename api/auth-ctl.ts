@@ -1,11 +1,22 @@
 #!/usr/bin/node
+// used to call the auth management functions as the nxd-api user via the CLI.
 import { execFileSync } from 'child_process';
+import { DatabaseSync } from 'node:sqlite';
 import { userInfo } from 'os';
 
+import {
+  isValidAccountId,
+  isValidEmail,
+  isValidRole,
+} from '../core/pure/validate.ts';
+import { NxdError } from '../core/runtime/errors.ts';
 import { openStore } from './auth/db.ts';
 import { addLogin } from './auth/logins.ts';
+import { promptPassword } from './auth/password.ts';
+import { UserRole } from './auth/tables/logins.ts';
 import { config } from './server/config.ts';
 
+// re-exec as nxd-api so auth.sqlite keeps nxd-api:nxd-api ownership and 0700/0600 permissions.
 if (userInfo().username !== 'nxd-api') {
   execFileSync(
     'sudo',
@@ -21,66 +32,42 @@ if (userInfo().username !== 'nxd-api') {
   process.exit(0);
 }
 
-const promptPassword = (label: string): Promise<string> =>
-  new Promise((resolve, reject) => {
-    process.stdout.write(label);
-
-    const stdin = process.stdin;
-    const wasRaw = stdin.isRaw;
-
-    if (stdin.isTTY) {
-      stdin.setRawMode(true);
-    }
-
-    stdin.resume();
-    stdin.setEncoding('utf8');
-
-    let password = '';
-    const onData = (ch: string) => {
-      if (ch === '\r' || ch === '\n') {
-        cleanup();
-        process.stdout.write('\n');
-        resolve(password);
-      } else if (ch === '\u0003') {
-        cleanup();
-        reject(new Error('cancelled'));
-      } else if (ch === '\u007f' || ch === '\b') {
-        password = password.slice(0, -1);
-      } else {
-        password += ch;
-      }
-    };
-
-    const cleanup = () => {
-      stdin.off('data', onData);
-      if (stdin.isTTY) {
-        stdin.setRawMode(wasRaw);
-      }
-      stdin.pause();
-    };
-
-    stdin.on('data', onData);
-  });
+const allowedActions: {
+  [key: string]: {
+    fn: (db: DatabaseSync, args: string[]) => Promise<void>;
+    isValidArgs: (args: string[]) => boolean;
+  };
+} = {
+  'add-login': {
+    fn: async (
+      db: DatabaseSync,
+      [accountId, email, role = UserRole.AccountAdmin]: string[],
+    ) => {
+      const password = await promptPassword('Enter password: ');
+      await addLogin(db, { accountId, email, password, role });
+    },
+    isValidArgs: (args: string[]) =>
+      (args.length === 2 || args.length === 3) &&
+      isValidAccountId(args[0]) &&
+      isValidEmail(args[1]) &&
+      (args.length === 2 || isValidRole(args[2])),
+  },
+};
 
 const [action, ...args] = process.argv.slice(2);
+if (!action || !Object.hasOwn(allowedActions, action)) {
+  throw new NxdError('invalid', 'unknown action');
+}
+
+const allowedAction = allowedActions[action];
+if (!allowedAction.isValidArgs(args)) {
+  throw new NxdError('invalid', 'bad arguments');
+}
 
 const db = openStore(config.authDb);
 
 try {
-  switch (action) {
-    case 'add-login': {
-      const [accountId, email, role] = args;
-      const password = await promptPassword('Enter password: ');
-      console.log(accountId, email, role, password);
-      await addLogin(db, { accountId, email, password, role });
-      break;
-    }
-    default:
-      console.error(
-        'Usage: auth-ctl <add-login|set-password|set-role|del-login|list-logins> ...',
-      );
-      process.exit(1);
-  }
+  await allowedAction.fn(db, args);
 } finally {
   db.close();
 }
