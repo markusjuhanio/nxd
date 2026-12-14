@@ -36,7 +36,7 @@ export const insertLoginRow = (db: DatabaseSync, row: LoginRow): void => {
     .get(email);
 
   if (loginExists) {
-    throw new NxdError('conflict', `Login with email ${email} already exists`);
+    throw new NxdError('conflict', `login with email ${email} already exists`);
   }
 
   db.prepare(
