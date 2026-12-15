@@ -218,6 +218,11 @@
       letter-spacing: -0.01em
     }
 
+    .tabs-wrap {
+      position: relative;
+      margin-bottom: 16px
+    }
+
     .tabs {
       display: none;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -225,8 +230,37 @@
       border: 1px solid var(--line);
       border-radius: 12px;
       background: var(--card);
-      gap: 4px;
-      margin-bottom: 16px
+      gap: 4px
+    }
+
+    .tabs-arrow {
+      position: absolute;
+      top: 1px;
+      bottom: 1px;
+      width: 32px;
+      border: 0;
+      border-radius: 11px;
+      background: var(--card);
+      color: var(--text);
+      font: 600 18px/1 "Inter", system-ui, sans-serif;
+      cursor: pointer;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 8px var(--card)
+    }
+
+    .tabs-arrow[hidden] {
+      display: none
+    }
+
+    .tabs-prev {
+      left: 1px
+    }
+
+    .tabs-next {
+      right: 1px
     }
 
     .tabs button {
@@ -511,8 +545,21 @@
         padding: 48px 0 36px
       }
 
-      .tabs {
-        grid-template-columns: 1fr 1fr
+      html.js .tabs {
+        display: flex;
+        overflow-x: auto;
+        scrollbar-width: none;
+        scroll-behavior: smooth;
+        -webkit-overflow-scrolling: touch
+      }
+
+      .tabs::-webkit-scrollbar {
+        display: none
+      }
+
+      .tabs button {
+        flex: 0 0 auto;
+        white-space: nowrap
       }
 
       .stat-grid {
@@ -564,7 +611,11 @@
 
     <section>
       <h2 class="sec-title"><span class="en">Profiles</span><span class="fi">Profiilit</span></h2>
-      <nav class="tabs" role="tablist">@@TABS@@</nav>
+      <div class="tabs-wrap">
+        <button type="button" class="tabs-arrow tabs-prev" aria-label="Scroll left" hidden>&lsaquo;</button>
+        <nav class="tabs" role="tablist">@@TABS@@</nav>
+        <button type="button" class="tabs-arrow tabs-next" aria-label="Scroll right" hidden>&rsaquo;</button>
+      </div>
       @@CARDS@@
     </section>
 
@@ -637,10 +688,22 @@
         t.addEventListener('click', function () {
           var id = t.getAttribute('data-tab');
           show(id);
+          t.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
           try { history.replaceState(null, '', '#' + id) } catch (e) { }
         });
       });
       show(location.hash.slice(1));
+      var nav = document.querySelector('.tabs'), prev = document.querySelector('.tabs-prev'), next = document.querySelector('.tabs-next');
+      function syncArrows() {
+        var overflow = nav.scrollWidth > nav.clientWidth + 1;
+        prev.hidden = !overflow || nav.scrollLeft <= 1;
+        next.hidden = !overflow || nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 1;
+      }
+      prev.addEventListener('click', function () { nav.scrollBy({ left: -140, behavior: 'smooth' }) });
+      next.addEventListener('click', function () { nav.scrollBy({ left: 140, behavior: 'smooth' }) });
+      nav.addEventListener('scroll', syncArrows, { passive: true });
+      window.addEventListener('resize', syncArrows);
+      syncArrows();
     })();
     (function () {
       var box = document.querySelector('.stats');
