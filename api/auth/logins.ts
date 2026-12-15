@@ -62,7 +62,7 @@ export const addLogin = async (
 export const setPassword = async (
   db: DatabaseSync,
   data: { email: string; password: string },
-) => {
+): Promise<void> => {
   const loginRow = getLoginByEmail(db, data.email);
   if (!loginRow) {
     throw new NxdError('not-found', `login with email ${data.email} not found`);
@@ -73,6 +73,27 @@ export const setPassword = async (
   const updatedLoginRow: LoginRow = {
     ...loginRow,
     passwordHash,
+  };
+
+  updateLoginRow(db, updatedLoginRow);
+};
+
+export const setRole = (
+  db: DatabaseSync,
+  data: { email: string; role: UserRole },
+): void => {
+  const loginRow = getLoginByEmail(db, data.email);
+  if (!loginRow) {
+    throw new NxdError('not-found', `login with email ${data.email} not found`);
+  }
+
+  if (!Object.values(UserRole).includes(data.role)) {
+    throw new NxdError('invalid', `invalid role: ${data.role}`);
+  }
+
+  const updatedLoginRow: LoginRow = {
+    ...loginRow,
+    role: data.role,
   };
 
   updateLoginRow(db, updatedLoginRow);

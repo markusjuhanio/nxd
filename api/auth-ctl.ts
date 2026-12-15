@@ -12,7 +12,7 @@ import {
 } from '../core/pure/validate.ts';
 import { NxdError } from '../core/runtime/errors.ts';
 import { openAuthStore } from './auth/db.ts';
-import { addLogin, listLogins, setPassword } from './auth/logins.ts';
+import { addLogin, listLogins, setPassword, setRole } from './auth/logins.ts';
 import { promptConfirmedPassword } from './auth/password.ts';
 import { UserRole } from './auth/tables/logins.ts';
 import { config } from './server/config.ts';
@@ -70,6 +70,13 @@ const allowedActions: {
       await setPassword(db, { email, password });
     },
     isValidArgs: (args: string[]) => args.length === 1 && isValidEmail(args[0]),
+  },
+  'set-role': {
+    fn: (db: DatabaseSync, [email, role]: string[]) => {
+      setRole(db, { email, role });
+    },
+    isValidArgs: (args: string[]) =>
+      args.length === 2 && isValidEmail(args[0]) && isValidRole(args[1]),
   },
 };
 
