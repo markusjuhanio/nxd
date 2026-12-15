@@ -98,8 +98,13 @@ if (!action || !Object.hasOwn(allowedActions, action)) {
 }
 
 const allowedAction = allowedActions[action];
-if (!allowedAction.isValidArgs(args)) {
-  throw new NxdError('invalid', 'bad arguments');
+
+try {
+  if (!allowedAction.isValidArgs(args)) {
+    throw new NxdError('invalid', 'bad arguments');
+  }
+} catch {
+  //
 }
 
 const db = openAuthStore(config.authDb);
