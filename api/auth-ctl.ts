@@ -5,11 +5,11 @@ import { execFileSync } from 'child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { userInfo } from 'os';
 
-import {
-  isValidAccountId,
-  isValidEmail,
-  isValidRole,
-} from '../core/pure/validate.ts';
+// import {
+//   isValidAccountId,
+//   isValidEmail,
+//   isValidRole,
+// } from '../core/pure/validate.ts';
 import { NxdError } from '../core/runtime/errors.ts';
 import { openAuthStore } from './auth/db.ts';
 import {
@@ -46,7 +46,7 @@ if (userInfo().username !== 'nxd-api') {
 const allowedActions: {
   [key: string]: {
     fn: (db: DatabaseSync, args: string[]) => Promise<void> | void;
-    isValidArgs: (args: string[]) => boolean;
+    // isValidArgs: (args: string[]) => boolean;
   };
 } = {
   'add-login': {
@@ -57,38 +57,38 @@ const allowedActions: {
       const password = await promptConfirmedPassword();
       await addLogin(db, { accountId, email, password, role });
     },
-    isValidArgs: (args: string[]) =>
-      (args.length === 2 || args.length === 3) &&
-      isValidAccountId(args[0]) &&
-      isValidEmail(args[1]) &&
-      (args.length === 2 || isValidRole(args[2])),
+    // isValidArgs: (args: string[]) =>
+    //   (args.length === 2 || args.length === 3) &&
+    //   isValidAccountId(args[0]) &&
+    //   isValidEmail(args[1]) &&
+    //   (args.length === 2 || isValidRole(args[2])),
   },
   'del-login': {
     fn: (db: DatabaseSync, [email]: string[]) => {
       deleteLogin(db, { email });
     },
-    isValidArgs: (args: string[]) => args.length === 1 && isValidEmail(args[0]),
+    // isValidArgs: (args: string[]) => args.length === 1 && isValidEmail(args[0]),
   },
   'list-logins': {
     fn: (db: DatabaseSync) => {
       const logins = listLogins(db);
       console.log(JSON.stringify(logins));
     },
-    isValidArgs: (args: string[]) => args.length === 0,
+    // isValidArgs: (args: string[]) => args.length === 0,
   },
   'set-password': {
     fn: async (db: DatabaseSync, [email]: string[]) => {
       const password = await promptConfirmedPassword();
       await setPassword(db, { email, password });
     },
-    isValidArgs: (args: string[]) => args.length === 1 && isValidEmail(args[0]),
+    // isValidArgs: (args: string[]) => args.length === 1 && isValidEmail(args[0]),
   },
   'set-role': {
     fn: (db: DatabaseSync, [email, role]: string[]) => {
       setRole(db, { email, role });
     },
-    isValidArgs: (args: string[]) =>
-      args.length === 2 && isValidEmail(args[0]) && isValidRole(args[1]),
+    // isValidArgs: (args: string[]) =>
+    //   args.length === 2 && isValidEmail(args[0]) && isValidRole(args[1]),
   },
 };
 
@@ -99,17 +99,17 @@ if (!action || !Object.hasOwn(allowedActions, action)) {
 
 const allowedAction = allowedActions[action];
 
-try {
-  if (!allowedAction.isValidArgs(args)) {
-    throw new NxdError('invalid', 'invalid arguments');
-  }
-} catch (err) {
-  if (err instanceof NxdError) {
-    console.error(err.message);
-    process.exit(1);
-  }
-  throw new NxdError('failed', 'unexpected error');
-}
+// try {
+//   if (!allowedAction.isValidArgs(args)) {
+//     throw new NxdError('invalid', 'invalid arguments');
+//   }
+// } catch (err) {
+//   if (err instanceof NxdError) {
+//     console.error(err.message);
+//     process.exit(1);
+//   }
+//   throw new NxdError('failed', 'unexpected error');
+// }
 
 const db = openAuthStore(config.authDb);
 
