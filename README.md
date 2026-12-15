@@ -9,7 +9,7 @@ Built-in profiles (`default`, `ads`, `threat`, `kids`) filter across 8 categorie
 No full per-query logs are kept: only daily query counts per profile, and the public status page shows service totals only.
 
 <p align="center">
-  <img src="./docs/images/public-page-light.png" width="720" alt="nxd public page">
+  <img src="./docs/images/public-page-dark.png" width="720" alt="nxd public page">
 </p>
 
 ## Architecture
