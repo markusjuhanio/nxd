@@ -81,6 +81,11 @@ export const updateLoginRow = (db: DatabaseSync, row: LoginRow): void => {
   const { email, passwordHash, role } = row;
 
   db.prepare(
-    'UPDATE logins SET  email = ?, password_hash = ?, role = ? WHERE email = ?',
-  ).run(email, passwordHash, role);
+    'UPDATE logins SET password_hash = ?, role = ? WHERE email = ?',
+  ).run(passwordHash, role, email);
+};
+
+export const deleteLoginRow = (db: DatabaseSync, email: string): void => {
+  const normalizedEmail = normalizeEmail(email);
+  db.prepare('DELETE FROM logins WHERE email = ?').run(normalizedEmail);
 };

@@ -5,6 +5,7 @@ import { isValidAccountId, isValidEmail } from '../../core/pure/validate.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { hashPassword } from './password.ts';
 import {
+  deleteLoginRow,
   getLoginByEmail,
   insertLoginRow,
   listLoginRows,
@@ -97,6 +98,17 @@ export const setRole = (
   };
 
   updateLoginRow(db, updatedLoginRow);
+};
+
+export const deleteLogin = (
+  db: DatabaseSync,
+  data: { email: string },
+): void => {
+  const normalizedEmail = normalizeEmail(data.email);
+  if (!isValidEmail(normalizedEmail)) {
+    throw new NxdError('invalid', `invalid email: ${data.email}`);
+  }
+  deleteLoginRow(db, normalizedEmail);
 };
 
 export const listLogins = (db: DatabaseSync): LoginRow[] => {
