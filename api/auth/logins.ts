@@ -1,13 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import { normalizeEmail } from '../../core/pure/format.ts';
 import { isValidAccountId, isValidEmail } from '../../core/pure/validate.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { hashPassword } from './password.ts';
 import {
+  getLoginByEmail,
   insertLoginRow,
   listLoginRows,
-  loginExists,
   type LoginRow,
+  updateLoginRow,
   UserRole,
 } from './tables/logins.ts';
 
@@ -30,12 +32,12 @@ export const addLogin = async (
     throw new NxdError('invalid', `invalid role: ${role}`);
   }
 
-  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedEmail = normalizeEmail(email);
   if (!isValidEmail(normalizedEmail)) {
     throw new NxdError('invalid', `invalid email: ${email}`);
   }
 
-  if (loginExists(db, normalizedEmail)) {
+  if (getLoginByEmail(db, normalizedEmail)) {
     throw new NxdError(
       'conflict',
       `login with email ${normalizedEmail} already exists`,
@@ -55,6 +57,25 @@ export const addLogin = async (
   };
 
   insertLoginRow(db, loginRow);
+};
+
+export const setPassword = async (
+  db: DatabaseSync,
+  data: { email: string; password: string },
+) => {
+  const loginRow = getLoginByEmail(db, data.email);
+  if (!loginRow) {
+    throw new NxdError('not-found', `login with email ${data.email} not found`);
+  }
+
+  const passwordHash = await hashPassword(data.password);
+
+  const updatedLoginRow: LoginRow = {
+    ...loginRow,
+    passwordHash,
+  };
+
+  updateLoginRow(db, updatedLoginRow);
 };
 
 export const listLogins = (db: DatabaseSync): LoginRow[] => {

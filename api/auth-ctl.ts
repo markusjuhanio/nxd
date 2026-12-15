@@ -1,5 +1,6 @@
 #!/usr/bin/node
 // used to call the auth management functions as the nxd-api user via the CLI.
+// purely for local admin access
 import { execFileSync } from 'child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { userInfo } from 'os';
@@ -11,7 +12,7 @@ import {
 } from '../core/pure/validate.ts';
 import { NxdError } from '../core/runtime/errors.ts';
 import { openAuthStore } from './auth/db.ts';
-import { addLogin, listLogins } from './auth/logins.ts';
+import { addLogin, listLogins, setPassword } from './auth/logins.ts';
 import { promptConfirmedPassword } from './auth/password.ts';
 import { UserRole } from './auth/tables/logins.ts';
 import { config } from './server/config.ts';
@@ -62,6 +63,13 @@ const allowedActions: {
       console.log(JSON.stringify(logins));
     },
     isValidArgs: (args: string[]) => args.length === 0,
+  },
+  'set-password': {
+    fn: async (db: DatabaseSync, [email]: string[]) => {
+      const password = await promptConfirmedPassword();
+      await setPassword(db, { email, password });
+    },
+    isValidArgs: (args: string[]) => args.length === 1 && isValidEmail(args[0]),
   },
 };
 

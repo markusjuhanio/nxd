@@ -295,3 +295,7 @@ export const blocklistSummary = (stats: {
     `(${stats.files} files, ${stats.missing} missing, ${stats.skipped} skipped)`
   );
 };
+
+export const normalizeEmail = (email: string): string => {
+  return email.trim().toLowerCase();
+};

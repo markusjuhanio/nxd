@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import { normalizeEmail } from '../../../core/pure/format.ts';
 import { requireText } from '../../../core/store/guards.ts';
 
 export const LOGINS_SCHEMA = `
@@ -55,6 +56,31 @@ export const listLoginRows = (db: DatabaseSync): LoginRow[] => {
     }));
 };
 
-export const loginExists = (db: DatabaseSync, email: string): boolean => {
-  return !!db.prepare('SELECT 1 FROM logins WHERE email = ?').get(email);
+export const getLoginByEmail = (
+  db: DatabaseSync,
+  email: string,
+): LoginRow | null => {
+  const normalizedEmail = normalizeEmail(email);
+  const row = db
+    .prepare('SELECT * FROM logins WHERE email = ?')
+    .get(normalizedEmail);
+  if (!row) {
+    return null;
+  }
+
+  return {
+    accountId: requireText(row.account_id),
+    createdAt: requireText(row.created_at),
+    email: requireText(row.email),
+    passwordHash: requireText(row.password_hash),
+    role: requireText(row.role),
+  };
+};
+
+export const updateLoginRow = (db: DatabaseSync, row: LoginRow): void => {
+  const { email, passwordHash, role } = row;
+
+  db.prepare(
+    'UPDATE logins SET  email = ?, password_hash = ?, role = ? WHERE email = ?',
+  ).run(email, passwordHash, role);
 };
