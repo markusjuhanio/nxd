@@ -2,7 +2,7 @@
 
 Encrypted DNS server (DoH and DoT) for multiple users and devices, running on Debian 13 and written in TypeScript on Node.js 26.
 
-It currently runs for a household, with multi-tenant support in progress. Each account has usage quotas and rate limits, each user has filter profiles, and each profile gets a secret domain name used as its credential for DoH (`https://<name>/dns-query`, iOS `.mobileconfig`) and DoT (`<name>`, Android Private DNS), plus plain DNS on LAN and VPN.
+It is currently for home use only, with multi-tenant support planned. Each account has usage quotas and rate limits, each user has filter profiles, and each profile gets a secret domain name used as its credential for DoH (`https://<name>/dns-query`, iOS `.mobileconfig`) and DoT (`<name>`, Android Private DNS), plus plain DNS on LAN and VPN.
 
 Built-in profiles (`default`, `ads`, `threat`, `kids`) filter across 8 categories using 12 remote feeds (HaGeZi, OISD, CTI) and 3 local Finnish lists. Accounts, users, and profiles can also set custom allow and block rules (allow beats block). The `kids` profile enforces SafeSearch (Google, Bing, DuckDuckGo, YouTube) and blocks adult, gambling, piracy, DoH/VPN/proxy bypasses, and iCloud Private Relay.
 

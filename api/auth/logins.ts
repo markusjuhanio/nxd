@@ -108,6 +108,7 @@ export const deleteLogin = (
   if (!isValidEmail(normalizedEmail)) {
     throw new NxdError('invalid', `invalid email: ${data.email}`);
   }
+
   deleteLoginRow(db, normalizedEmail);
 };
 
