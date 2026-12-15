@@ -5,10 +5,10 @@ import { isValidAccountId, isValidEmail } from '../../core/pure/validate.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { hashPassword } from './password.ts';
 import {
+  addLoginRow,
   deleteLoginRow,
   getLoginByEmail,
-  insertLoginRow,
-  listLoginRows,
+  getLoginRows,
   type LoginRow,
   updateLoginRow,
   UserRole,
@@ -57,7 +57,7 @@ export const addLogin = async (
     role,
   };
 
-  insertLoginRow(db, loginRow);
+  addLoginRow(db, loginRow);
 };
 
 export const setPassword = async (
@@ -112,5 +112,5 @@ export const deleteLogin = (
 };
 
 export const listLogins = (db: DatabaseSync): LoginRow[] => {
-  return listLoginRows(db);
+  return getLoginRows(db);
 };

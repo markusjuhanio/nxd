@@ -35,7 +35,7 @@ export const UserRole = {
 
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
-export const insertLoginRow = (db: DatabaseSync, row: LoginRow): void => {
+export const addLoginRow = (db: DatabaseSync, row: LoginRow): void => {
   const { accountId, createdAt, email, passwordHash, role } = row;
 
   db.prepare(
@@ -43,7 +43,7 @@ export const insertLoginRow = (db: DatabaseSync, row: LoginRow): void => {
   ).run(accountId, createdAt, email, passwordHash, role);
 };
 
-export const listLoginRows = (db: DatabaseSync): LoginRow[] => {
+export const getLoginRows = (db: DatabaseSync): LoginRow[] => {
   return db
     .prepare('SELECT * FROM logins')
     .all()
