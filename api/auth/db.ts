@@ -3,10 +3,11 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { NxdError } from '../../core/runtime/errors.ts';
-import { isPreSplitStoreShape } from '../../core/store/db.ts';
+import {
+  BUSY_TIMEOUT_MILLISECONDS,
+  isPreSplitStoreShape,
+} from '../../core/store/db.ts';
 import { AUTH_STORE_SCHEMA } from './schema.ts';
-
-const BUSY_TIMEOUT_MILLISECONDS = 5000;
 
 export const openAuthStore = (
   path: string,

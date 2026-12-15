@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { normalizeEmail } from '../../../core/pure/format.ts';
 import { requireText } from '../../../core/store/guards.ts';
 
+// TODO: use runStoreTransaction
+
 export const LOGINS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS logins (
   email TEXT PRIMARY KEY CHECK (email = lower(email)),

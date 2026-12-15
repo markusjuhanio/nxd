@@ -5,8 +5,8 @@ import { backup, DatabaseSync } from 'node:sqlite';
 import { NxdError } from '../runtime/errors.ts';
 import { STORE_SCHEMA } from './schema.ts';
 
-const BUSY_TIMEOUT_MILLISECONDS = 5000;
-const SQLITE_BUSY_CODE = 5;
+export const BUSY_TIMEOUT_MILLISECONDS = 5000;
+export const SQLITE_BUSY_CODE = 5;
 
 // detects a pre-account-split store by its legacy column shapes. the
 // read-only pragma checks keep a refused store byte-identical.
