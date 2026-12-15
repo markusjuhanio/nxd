@@ -103,8 +103,12 @@ try {
   if (!allowedAction.isValidArgs(args)) {
     throw new NxdError('invalid', 'bad arguments');
   }
-} catch {
-  //
+} catch (err) {
+  if (err instanceof NxdError) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  throw new NxdError('failed', 'unexpected error');
 }
 
 const db = openAuthStore(config.authDb);
