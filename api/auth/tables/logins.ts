@@ -62,7 +62,7 @@ export const getLoginByEmail = (
 ): LoginRow | null => {
   const normalizedEmail = normalizeEmail(email);
   const row = db
-    .prepare('SELECT * FROM logins WHERE email = ?')
+    .prepare('SELECT 1 FROM logins WHERE email = ?')
     .get(normalizedEmail);
   if (!row) {
     return null;
