@@ -42,7 +42,7 @@ void test('api-ctl check prints JSON', async () => {
   assert.equal(stderrText(err), '');
 });
 
-void test('api-ctl rejects bad arguments', async () => {
+void test('api-ctl rejects invalid arguments', async () => {
   const { ctx } = fixtureCtx();
 
   const noArgs = makeIo();
@@ -55,9 +55,9 @@ void test('api-ctl rejects bad arguments', async () => {
 
   const extra = makeIo();
   assert.equal(await runMain(main, ctx, ['check', 'extra'], extra.io), 1);
-  assert.equal(stderrText(extra.err), 'bad arguments\n');
+  assert.equal(stderrText(extra.err), 'invalid arguments\n');
   assert.deepEqual(JSON.parse(stdoutText(extra.out)), {
-    error: { kind: 'invalid', message: 'bad arguments' },
+    error: { kind: 'invalid', message: 'invalid arguments' },
   });
 
   const unknown = makeIo();
@@ -126,26 +126,26 @@ void test('api-ctl getAccountUsers prints the account users JSON', async () => {
   assert.equal(stderrText(err), '');
 });
 
-void test('api-ctl getAccountUsers rejects bad arguments', async () => {
+void test('api-ctl getAccountUsers rejects invalid arguments', async () => {
   const { ctx } = fixtureCtx();
 
   const noArgs = makeIo();
   assert.equal(await runMain(main, ctx, ['getAccountUsers'], noArgs.io), 1);
-  assert.equal(stderrText(noArgs.err), 'bad arguments\n');
+  assert.equal(stderrText(noArgs.err), 'invalid arguments\n');
 
   const extra = makeIo();
   assert.equal(
     await runMain(main, ctx, ['getAccountUsers', 'a1x', 'x'], extra.io),
     1,
   );
-  assert.equal(stderrText(extra.err), 'bad arguments\n');
+  assert.equal(stderrText(extra.err), 'invalid arguments\n');
 
   const upper = makeIo();
   assert.equal(
     await runMain(main, ctx, ['getAccountUsers', 'A1x'], upper.io),
     1,
   );
-  assert.equal(stderrText(upper.err), 'bad arguments\n');
+  assert.equal(stderrText(upper.err), 'invalid arguments\n');
 });
 
 void test('api-ctl getAccountUsers propagates not-found as error JSON', async () => {
@@ -190,7 +190,7 @@ void test('api-ctl getUsers rejects extra arguments', async () => {
   const { err, io } = makeIo();
 
   assert.equal(await runMain(main, ctx, ['getUsers', 'a1x'], io), 1);
-  assert.equal(stderrText(err), 'bad arguments\n');
+  assert.equal(stderrText(err), 'invalid arguments\n');
 });
 
 void test('api-ctl getUser prints the user JSON', async () => {
@@ -217,33 +217,33 @@ void test('api-ctl getUser prints the user JSON', async () => {
   assert.equal(stderrText(err), '');
 });
 
-void test('api-ctl getUser rejects bad arguments', async () => {
+void test('api-ctl getUser rejects invalid arguments', async () => {
   const { ctx } = fixtureCtx();
 
   const noArgs = makeIo();
   assert.equal(await runMain(main, ctx, ['getUser'], noArgs.io), 1);
-  assert.equal(stderrText(noArgs.err), 'bad arguments\n');
+  assert.equal(stderrText(noArgs.err), 'invalid arguments\n');
 
   const extra = makeIo();
   assert.equal(
     await runMain(main, ctx, ['getUser', 'a1x', 'liisa', 'extra'], extra.io),
     1,
   );
-  assert.equal(stderrText(extra.err), 'bad arguments\n');
+  assert.equal(stderrText(extra.err), 'invalid arguments\n');
 
   const upper = makeIo();
   assert.equal(
     await runMain(main, ctx, ['getUser', 'A1x', 'liisa'], upper.io),
     1,
   );
-  assert.equal(stderrText(upper.err), 'bad arguments\n');
+  assert.equal(stderrText(upper.err), 'invalid arguments\n');
 
   const emptyName = makeIo();
   assert.equal(
     await runMain(main, ctx, ['getUser', 'a1x', '_liisa'], emptyName.io),
     1,
   );
-  assert.equal(stderrText(emptyName.err), 'bad arguments\n');
+  assert.equal(stderrText(emptyName.err), 'invalid arguments\n');
 });
 
 void test('api-ctl getUser propagates not-found as error JSON', async () => {
@@ -288,19 +288,19 @@ void test('api-ctl getUserProfile prints the profile JSON', async () => {
   assert.equal(stderrText(err), '');
 });
 
-void test('api-ctl getUserProfile rejects bad arguments', async () => {
+void test('api-ctl getUserProfile rejects invalid arguments', async () => {
   const { ctx } = fixtureCtx();
 
   const noArgs = makeIo();
   assert.equal(await runMain(main, ctx, ['getUserProfile'], noArgs.io), 1);
-  assert.equal(stderrText(noArgs.err), 'bad arguments\n');
+  assert.equal(stderrText(noArgs.err), 'invalid arguments\n');
 
   const missing = makeIo();
   assert.equal(
     await runMain(main, ctx, ['getUserProfile', 'a1x', 'liisa'], missing.io),
     1,
   );
-  assert.equal(stderrText(missing.err), 'bad arguments\n');
+  assert.equal(stderrText(missing.err), 'invalid arguments\n');
 
   const extra = makeIo();
   assert.equal(
@@ -312,7 +312,7 @@ void test('api-ctl getUserProfile rejects bad arguments', async () => {
     ),
     1,
   );
-  assert.equal(stderrText(extra.err), 'bad arguments\n');
+  assert.equal(stderrText(extra.err), 'invalid arguments\n');
 
   const upper = makeIo();
   assert.equal(
@@ -324,7 +324,7 @@ void test('api-ctl getUserProfile rejects bad arguments', async () => {
     ),
     1,
   );
-  assert.equal(stderrText(upper.err), 'bad arguments\n');
+  assert.equal(stderrText(upper.err), 'invalid arguments\n');
 
   const badUser = makeIo();
   assert.equal(
@@ -336,7 +336,7 @@ void test('api-ctl getUserProfile rejects bad arguments', async () => {
     ),
     1,
   );
-  assert.equal(stderrText(badUser.err), 'bad arguments\n');
+  assert.equal(stderrText(badUser.err), 'invalid arguments\n');
 
   const digitUser = makeIo();
   assert.equal(
@@ -348,7 +348,7 @@ void test('api-ctl getUserProfile rejects bad arguments', async () => {
     ),
     1,
   );
-  assert.equal(stderrText(digitUser.err), 'bad arguments\n');
+  assert.equal(stderrText(digitUser.err), 'invalid arguments\n');
 
   const badProfile = makeIo();
   assert.equal(
@@ -360,7 +360,7 @@ void test('api-ctl getUserProfile rejects bad arguments', async () => {
     ),
     1,
   );
-  assert.equal(stderrText(badProfile.err), 'bad arguments\n');
+  assert.equal(stderrText(badProfile.err), 'invalid arguments\n');
 });
 
 void test('api-ctl getUsage prints the scoped usage JSON', async () => {
@@ -402,7 +402,7 @@ void test('api-ctl getUsage rejects bad days and account', async () => {
   ]) {
     const { err, io } = makeIo();
     assert.equal(await runMain(main, ctx, args, io), 1, args.join(' '));
-    assert.equal(stderrText(err), 'bad arguments\n', args.join(' '));
+    assert.equal(stderrText(err), 'invalid arguments\n', args.join(' '));
   }
 });
 

@@ -121,7 +121,7 @@ export const main = async (
   const entry = allowedActions[inputAction as ActionKey];
 
   if (!entry.isValidArgs(inputArgs)) {
-    const error = new NxdError('invalid', 'bad arguments');
+    const error = new NxdError('invalid', 'invalid arguments');
     writeErrorJson(io, error);
     throw error;
   }

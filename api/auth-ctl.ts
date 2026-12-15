@@ -101,7 +101,7 @@ const allowedAction = allowedActions[action];
 
 try {
   if (!allowedAction.isValidArgs(args)) {
-    throw new NxdError('invalid', 'bad arguments');
+    throw new NxdError('invalid', 'invalid arguments');
   }
 } catch (err) {
   if (err instanceof NxdError) {
